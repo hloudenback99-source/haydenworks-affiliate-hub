@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HaydenWorks Affiliate Hub</title>
+<style>
+  :root { color-scheme: light dark; }
+  * { box-sizing: border-box; }
+  body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; margin: 0; background: #0b1220; color: #eef2f7; }
+  main { max-width: 430px; margin: 0 auto; padding: 28px 18px 48px; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  .sub { color: #9fb0c3; font-size: 14px; margin: 0 0 24px; }
+  .card { background: #131e33; border: 1px solid #24344f; border-radius: 14px; padding: 18px; margin-bottom: 14px; }
+  label { display: block; font-size: 13px; color: #9fb0c3; margin: 12px 0 6px; }
+  .pw { display: flex; gap: 8px; }
+  input { flex: 1; width: 100%; padding: 11px 12px; border-radius: 10px; border: 1px solid #2c3f5e; background: #0e1729; color: #eef2f7; font-size: 15px; }
+  button { cursor: pointer; border: 0; border-radius: 10px; padding: 11px 14px; font-size: 15px; }
+  .primary { background: #2f7cf6; color: #fff; width: 100%; margin-top: 16px; }
+  .ghost { background: transparent; color: #9fb0c3; border: 1px solid #2c3f5e; font-size: 13px; padding: 8px 10px; }
+  .row { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid #22314d; font-size: 15px; }
+  .row:last-child { border-bottom: 0; }
+  .tag { font-size: 12px; color: #f2b544; }
+  .tag.live { color: #43d17c; }
+  .note { font-size: 13px; color: #9fb0c3; line-height: 1.5; }
+  .hidden { display: none; }
+  .links { display: flex; gap: 14px; margin-top: 12px; font-size: 13px; }
+  .links a { color: #7db1ff; }
+</style>
+</head>
+<body>
+<main>
+  <h1>HaydenWorks Affiliate Hub</h1>
+  <p class="sub">Your journey, your referrals, your earnings. One place.</p>
+
+  <!-- Sign in -->
+  <section id="screen-login" class="card">
+    <strong>Sign in</strong>
+    <label for="login-email">Email</label>
+    <input id="login-email" type="email" autocomplete="username">
+    <label for="login-password">Password</label>
+    <div class="pw">
+      <input id="login-password" type="password" autocomplete="current-password">
+      <button class="ghost" type="button" data-toggle="login-password">Show</button>
+    </div>
+    <button class="primary" id="login-submit" type="button">Sign in</button>
+    <p class="note" id="login-msg"></p>
+    <div class="links">
+      <a href="#" id="go-create">Create an account</a>
+      <a href="#" id="go-forgot">Forgot password</a>
+    </div>
+  </section>
+
+  <!-- Create account -->
+  <section id="screen-create" class="card hidden">
+    <strong>Create an account</strong>
+    <p class="note">Use the email your HaydenWorks affiliate agreement is under. Access turns on when your Affiliate Registry row is Active.</p>
+    <label for="create-email">Email</label>
+    <input id="create-email" type="email" autocomplete="username">
+    <label for="create-password">Password</label>
+    <div class="pw">
+      <input id="create-password" type="password" autocomplete="new-password">
+      <button class="ghost" type="button" data-toggle="create-password">Show</button>
+    </div>
+    <label for="create-password2">Confirm password</label>
+    <div class="pw">
+      <input id="create-password2" type="password" autocomplete="new-password">
+      <button class="ghost" type="button" data-toggle="create-password2">Show</button>
+    </div>
+    <button class="primary" id="create-submit" type="button">Create account</button>
+    <p class="note" id="create-msg"></p>
+    <div class="links"><a href="#" id="back-login-1">Back to sign in</a></div>
+  </section>
+
+  <!-- Set new password (recovery / invite landing) -->
+  <section id="screen-setpw" class="card hidden">
+    <strong>Set a new password</strong>
+    <label for="setpw-password">New password</label>
+    <div class="pw">
+      <input id="setpw-password" type="password" autocomplete="new-password">
+      <button class="ghost" type="button" data-toggle="setpw-password">Show</button>
+    </div>
+    <label for="setpw-password2">Confirm new password</label>
+    <div class="pw">
+      <input id="setpw-password2" type="password" autocomplete="new-password">
+      <button class="ghost" type="button" data-toggle="setpw-password2">Show</button>
+    </div>
+    <button class="primary" id="setpw-submit" type="button">Save password</button>
+    <p class="note" id="setpw-msg"></p>
+    <div class="links"><a href="#" id="back-login-2">Back to sign in</a></div>
+  </section>
+
+  <!-- Home (post sign-in destinations; status comes from /api/config) -->
+  <section id="screen-home" class="card hidden">
+    <strong>Home</strong>
+    <div id="home-rows"></div>
+    <button class="ghost" id="signout" type="button" style="margin-top:14px">Sign out</button>
+  </section>
+
+  <p class="note">Affiliate Hub access is separate from Partner HQ access. Each is granted on its own, and one never comes with the other.</p>
+</main>
+<script>
+  var API = "https://fafowzslfscgtahqokpu.supabase.co/functions/v1/affiliate-hub";
+  var SUPABASE_URL = "https://fafowzslfscgtahqokpu.supabase.co";
+  // Public publishable key, same key the Client Hub shell ships. Public by
+  // design, not a secret. Auth runs against Supabase Auth directly; the
+  // affiliate-hub function verifies the JWT and the registry membership.
+  var PUBLISHABLE_KEY = "sb_publishable_PNEFTDNzwf0b5Waecour_w_GMhFV12t";
+  var SESSION_KEY = "affiliate-hub-session";
+  function saveSession(s) { try { sessionStorage.setItem(SESSION_KEY, JSON.stringify(s)); } catch (e) {} }
+  function loadSession() { try { return JSON.parse(sessionStorage.getItem(SESSION_KEY) || "null"); } catch (e) { return null; } }
+  function clearSession() { try { sessionStorage.removeItem(SESSION_KEY); } catch (e) {} }
+  function authFetch(path, body, token) {
+    var headers = { "apikey": PUBLISHABLE_KEY, "Content-Type": "application/json" };
+    if (token) headers["Authorization"] = "Bearer " + token;
+    return fetch(SUPABASE_URL + "/auth/v1" + path, { method: body ? "POST" : "GET", headers: headers, body: body ? JSON.stringify(body) : undefined })
+      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, status: r.status, body: j }; }); });
+  }
+  function enterApp(session) {
+    saveSession(session);
+    fetch(API + "/api/me", { headers: { "Authorization": "Bearer " + session.access_token } })
+      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, status: r.status, body: j }; }); })
+      .then(function (res) {
+        if (res.ok) { show("screen-home"); }
+        else if (res.status === 403) {
+          document.getElementById("login-msg").textContent =
+            "This sign-in has no Affiliate Hub access yet. Access turns on when your Affiliate Registry row is Active.";
+          show("screen-login");
+        } else {
+          document.getElementById("login-msg").textContent = "Signed in, but the hub could not verify access. Try again shortly.";
+          show("screen-login");
+        }
+      })
+      .catch(function () {
+        document.getElementById("login-msg").textContent = "The hub is unreachable right now. Try again shortly.";
+        show("screen-login");
+      });
+  }
+  var DESTINATIONS = [
+    ["My Journey", "journey"],
+    ["My Referrals", "referrals"],
+    ["My Links", "links"],
+    ["My Profile", "profile"],
+    ["My Team", "downline"],
+    ["Notifications", "notifications"],
+    ["Help Desk", "helpdesk"],
+    ["Concierge", "concierge"]
+  ];
+  function show(id) {
+    ["screen-login", "screen-create", "screen-setpw", "screen-home"].forEach(function (s) {
+      document.getElementById(s).classList.toggle("hidden", s !== id);
+    });
+  }
+  document.querySelectorAll("[data-toggle]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var input = document.getElementById(btn.getAttribute("data-toggle"));
+      var reveal = input.type === "password";
+      input.type = reveal ? "text" : "password";
+      btn.textContent = reveal ? "Hide" : "Show";
+    });
+  });
+  document.getElementById("login-submit").addEventListener("click", function () {
+    var email = document.getElementById("login-email").value.trim();
+    var password = document.getElementById("login-password").value;
+    var msg = document.getElementById("login-msg");
+    if (!email || !password) { msg.textContent = "Enter your email and password."; return; }
+    msg.textContent = "Signing in...";
+    authFetch("/token?grant_type=password", { email: email, password: password }).then(function (res) {
+      if (res.ok && res.body.access_token) { enterApp(res.body); }
+      else { msg.textContent = "Sign-in failed. Check the email and password, or use Create an account if this is your first time."; }
+    }).catch(function () { msg.textContent = "Sign-in is unreachable right now. Try again shortly."; });
+  });
+  document.getElementById("create-submit").addEventListener("click", function () {
+    var email = document.getElementById("create-email").value.trim();
+    var p1 = document.getElementById("create-password").value;
+    var p2 = document.getElementById("create-password2").value;
+    var msg = document.getElementById("create-msg");
+    if (!email) { msg.textContent = "Enter the email your affiliate agreement is under."; return; }
+    if (!p1 || p1 !== p2) { msg.textContent = "Passwords must match."; return; }
+    msg.textContent = "Creating your account...";
+    authFetch("/signup", { email: email, password: p1 }).then(function (res) {
+      if (res.ok && res.body.access_token) { enterApp(res.body); }
+      else if (res.ok) { msg.textContent = "Account created. Check your email to confirm, then sign in."; }
+      else { msg.textContent = "Account creation failed: " + (res.body.msg || res.body.error_description || "try again"); }
+    }).catch(function () { msg.textContent = "Account creation is unreachable right now. Try again shortly."; });
+  });
+  document.getElementById("setpw-submit").addEventListener("click", function () {
+    var p1 = document.getElementById("setpw-password").value;
+    var p2 = document.getElementById("setpw-password2").value;
+    var msg = document.getElementById("setpw-msg");
+    if (!p1 || p1 !== p2) { msg.textContent = "Passwords must match."; return; }
+    var hash = {};
+    location.hash.replace(/^#/, "").split("&").forEach(function (kv) {
+      var parts = kv.split("="); if (parts[0]) hash[parts[0]] = decodeURIComponent(parts[1] || "");
+    });
+    var token = hash["access_token"];
+    if (!token) { msg.textContent = "Open this screen from the password link in your email so we can verify it is you."; return; }
+    msg.textContent = "Saving...";
+    fetch(SUPABASE_URL + "/auth/v1/user", { method: "PUT", headers: { "apikey": PUBLISHABLE_KEY, "Authorization": "Bearer " + token, "Content-Type": "application/json" }, body: JSON.stringify({ password: p1 }) })
+      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, body: j }; }); })
+      .then(function (res) {
+        if (res.ok) { msg.textContent = "Password saved. You can sign in now."; show("screen-login"); }
+        else { msg.textContent = "That link may have expired. Request a fresh one from the sign-in screen."; }
+      })
+      .catch(function () { msg.textContent = "Unreachable right now. Try again shortly."; });
+  });
+  document.getElementById("go-create").addEventListener("click", function (e) { e.preventDefault(); show("screen-create"); });
+  document.getElementById("go-forgot").addEventListener("click", function (e) {
+    e.preventDefault();
+    var email = document.getElementById("login-email").value.trim();
+    var msg = document.getElementById("login-msg");
+    if (!email) { msg.textContent = "Enter your email above first, then tap Forgot password."; return; }
+    authFetch("/recover", { email: email }).then(function () {
+      msg.textContent = "If that email has an account, a password link is on its way. Open it to set a new password.";
+    }).catch(function () { msg.textContent = "Unreachable right now. Try again shortly."; });
+  });
+  document.getElementById("back-login-1").addEventListener("click", function (e) { e.preventDefault(); show("screen-login"); });
+  document.getElementById("back-login-2").addEventListener("click", function (e) { e.preventDefault(); show("screen-login"); });
+  document.getElementById("signout").addEventListener("click", function () { clearSession(); show("screen-login"); });
+  var existing = loadSession();
+  if (existing && existing.access_token) { enterApp(existing); }
+  // Render destination rows from the function's public config (fail-closed:
+  // anything not explicitly enabled reads as opening soon, never as live).
+  fetch(API + "/api/config").then(function (r) { return r.json(); }).then(function (cfg) {
+    var rows = document.getElementById("home-rows");
+    DESTINATIONS.forEach(function (d) {
+      var on = cfg && cfg.features && cfg.features[d[1]];
+      var row = document.createElement("div");
+      row.className = "row";
+      row.innerHTML = "<span></span><span class='tag" + (on ? " live" : "") + "'>" + (on ? "Live" : "Opening soon") + "</span>";
+      row.firstChild.textContent = d[0];
+      rows.appendChild(row);
+    });
+  }).catch(function () { /* shell still renders; config unreachable reads as not live */ });
+  // Recovery / invite links land on the set-password screen.
+  if (location.hash.indexOf("type=recovery") !== -1 || location.hash.indexOf("type=invite") !== -1) {
+    show("screen-setpw");
+  }
+</script>
+</body>
+</html>
