@@ -318,6 +318,10 @@
         if (res.ok) {
           currentMe = res.body;
           if (res.body.role === "admin") { buildAdminRows(); }
+          else {
+            document.getElementById("admin-section").classList.add("hidden");
+            document.getElementById("admin-rows").innerHTML = "";
+          }
           show("screen-home");
           loadDashboard();
         }
@@ -867,7 +871,7 @@
   });
   document.getElementById("back-login-1").addEventListener("click", function (e) { e.preventDefault(); show("screen-login"); });
   document.getElementById("back-login-2").addEventListener("click", function (e) { e.preventDefault(); show("screen-login"); });
-  document.getElementById("signout").addEventListener("click", function () { currentSession = null; currentMe = null; ownJourney = null; clearSession(); show("screen-login"); });
+  document.getElementById("signout").addEventListener("click", function () { currentSession = null; currentMe = null; ownJourney = null; document.getElementById("admin-section").classList.add("hidden"); document.getElementById("admin-rows").innerHTML = ""; clearSession(); show("screen-login"); });
   document.getElementById("journey-back").addEventListener("click", function () { show("screen-home"); });
   document.getElementById("assets-back").addEventListener("click", function () { show("screen-home"); });
   document.getElementById("av-back").addEventListener("click", function () { show("screen-home"); });
