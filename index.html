@@ -27,20 +27,6 @@
   .links { display: flex; gap: 14px; margin-top: 12px; font-size: 13px; }
   .links a { color: #7db1ff; }
   .row.tap { cursor: pointer; }
-  .world { border: 1px solid #22314d; border-radius: 12px; padding: 14px; margin-top: 12px; }
-  .world h3 { margin: 0 0 2px; font-size: 16px; }
-  .world .blurb { color: #9fb0c3; font-size: 13px; margin: 0 0 10px; line-height: 1.45; }
-  .world .count { font-size: 12px; color: #9fb0c3; }
-  .ms { display: flex; justify-content: space-between; gap: 10px; padding: 7px 0; border-bottom: 1px solid #1b2947; font-size: 14px; }
-  .ms:last-child { border-bottom: 0; }
-  .ms .st { font-size: 12px; color: #9fb0c3; white-space: nowrap; }
-  .ms.done .st { color: #43d17c; }
-  .ms.current { background: #16263f; border-radius: 8px; padding-left: 8px; padding-right: 8px; }
-  .here { font-size: 11px; color: #0b1220; background: #f2b544; border-radius: 6px; padding: 2px 6px; margin-left: 8px; vertical-align: 2px; }
-  .ach { display: flex; justify-content: space-between; gap: 10px; padding: 7px 0; border-bottom: 1px solid #1b2947; font-size: 14px; }
-  .ach:last-child { border-bottom: 0; }
-  .ach .st { font-size: 12px; color: #9fb0c3; white-space: nowrap; }
-  .ach.earned .st { color: #43d17c; }
   select { width: 100%; padding: 11px 12px; border-radius: 10px; border: 1px solid #2c3f5e; background: #0e1729; color: #eef2f7; font-size: 15px; }
   .banner { border: 1px solid #f2b544; color: #f2b544; border-radius: 10px; padding: 10px 12px; font-size: 13px; line-height: 1.5; margin-bottom: 12px; }
   .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 6px; }
@@ -61,6 +47,75 @@
   .kv { display: flex; justify-content: space-between; gap: 10px; padding: 7px 0; border-bottom: 1px solid #1b2947; font-size: 14px; }
   .kv:last-child { border-bottom: 0; }
   .kv .k { color: #9fb0c3; }
+  /* Dashboard (portal landing) */
+  .greet { font-size: 20px; font-weight: 700; margin: 0 0 2px; }
+  .prog-card { background: #0e1729; border: 1px solid #22314d; border-radius: 12px; padding: 16px; margin-bottom: 12px; }
+  .prog-card .big { font-size: 24px; font-weight: 700; }
+  .prog-card .next { font-size: 13px; color: #9fb0c3; margin-top: 8px; line-height: 1.5; }
+  .tiles-nav { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .tile-nav { background: #0e1729; border: 1px solid #22314d; border-radius: 12px; padding: 14px; text-align: left; color: #eef2f7; width: 100%; }
+  .tile-nav .tn-name { font-size: 15px; font-weight: 600; display: block; }
+  .tile-nav .tag { display: inline-block; margin-top: 6px; }
+  .tile-nav.live { cursor: pointer; }
+  /* Journey, mirrored on the Client Hub: medallion worlds + badge grid */
+  .jworld { position: relative; display: flex; align-items: flex-start; margin-bottom: 22px; }
+  .jmedal-wrap { position: relative; flex: 0 0 auto; width: 64px; display: flex; justify-content: center; padding-top: 14px; }
+  .jmedal { position: relative; z-index: 2; width: 46px; height: 46px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: #131e33; border: 2.5px solid var(--acc); }
+  .jmedal svg { width: 21px; height: 21px; fill: var(--acc); }
+  .jworld.done .jmedal { background: var(--acc); }
+  .jworld.done .jmedal svg { fill: #10182b; }
+  .jworld.current .jmedal { box-shadow: 0 0 0 4px rgba(242,181,68,.25), 0 0 16px rgba(0,0,0,.35); }
+  .jworld.locked .jmedal { border-color: #31435f; }
+  .jworld.locked .jmedal svg { fill: #5d7392; }
+  .jhere { position: absolute; top: -8px; left: 50%; transform: translateX(-50%); z-index: 3; font-size: 9.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #0b1220; background: #f2b544; padding: 2px 7px; border-radius: 99px; white-space: nowrap; }
+  .jcard { flex: 1; min-width: 0; background: #0e1729; border: 1px solid var(--acc); border-radius: 16px; padding: 14px 16px; }
+  .jworld.locked .jcard { border-color: rgba(255,255,255,.10); background: #0a1322; }
+  .jcard-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+  .jname { font-size: 17px; font-weight: 800; color: var(--acc); }
+  .jworld.locked .jname { color: #8ea3bd; }
+  .jstate { font-size: 10.5px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: #9fb0c3; }
+  .jworld.current .jstate { color: var(--acc); }
+  .jexpect { margin: 6px 0 0; color: #9fb0c3; line-height: 1.55; font-size: 13px; }
+  .jmiles { margin-top: 12px; display: grid; gap: 7px; }
+  .jmile { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 13.5px; }
+  .jmile-title { display: inline-flex; align-items: center; gap: 8px; }
+  .jdot { width: 9px; height: 9px; border-radius: 50%; background: #3d5878; flex: 0 0 auto; }
+  .jmile.done .jdot { background: var(--acc); }
+  .jmile.now .jdot { background: #f2b544; }
+  .jmile .jst { font-size: 12px; color: #9fb0c3; white-space: nowrap; }
+  .jmile.done .jst { color: #43d17c; }
+  .jtrophy { display: flex; align-items: center; gap: 14px; background: #0e1729; border: 1px solid rgba(240,201,121,.55); border-radius: 16px; padding: 14px 16px; margin-bottom: 6px; }
+  .jtrophy-medal { width: 46px; height: 46px; flex: 0 0 auto; border-radius: 50%; background: linear-gradient(135deg,#f0c979,#d9a441); display: flex; align-items: center; justify-content: center; }
+  .jtrophy-medal svg { width: 23px; height: 23px; fill: #10182b; }
+  .jtrophy-name { font-size: 16px; font-weight: 800; }
+  .jtrophy-sub { display: block; margin-top: 2px; font-size: 12.5px; color: #9fb0c3; }
+  .ach-bar { height: 10px; border-radius: 99px; background: rgba(255,255,255,.08); overflow: hidden; margin: 8px 0 14px; }
+  .ach-bar div { height: 100%; border-radius: 99px; background: linear-gradient(90deg,#d9a441,#f0c979); }
+  .ach-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .ach-badge { background: #0e1729; border: 1px solid #22314d; border-radius: 16px; padding: 16px 12px; text-align: center; }
+  .ach-badge.earned { border-color: var(--acc); }
+  .ach-medal { width: 54px; height: 54px; margin: 0 auto 10px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: rgba(255,255,255,.05); border: 2px solid #31435f; }
+  .ach-medal svg { width: 25px; height: 25px; fill: #5d7392; }
+  .ach-badge.earned .ach-medal { background: var(--acc); border-color: var(--acc); }
+  .ach-badge.earned .ach-medal svg { fill: #10182b; }
+  .ach-name { font-size: 14px; font-weight: 800; line-height: 1.25; }
+  .ach-phase { font-size: 10px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: #9fb0c3; margin-top: 5px; }
+  .ach-badge.earned .ach-phase { color: var(--acc); }
+  .ach-date { font-size: 11.5px; color: #f0c979; margin-top: 7px; }
+  .ach-req { font-size: 11.5px; color: #9fb0c3; margin-top: 7px; line-height: 1.45; }
+  .ach-badge.locked { opacity: .7; }
+  /* Asset Bank */
+  .asset { border: 1px solid #22314d; border-radius: 12px; padding: 14px; margin-top: 10px; background: #0e1729; }
+  .asset .a-title { font-size: 15px; font-weight: 700; }
+  .asset .a-cat { font-size: 11px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: #f2b544; }
+  .asset .a-desc { font-size: 13px; color: #9fb0c3; line-height: 1.5; margin: 6px 0 10px; }
+  .asset .a-actions { display: flex; gap: 8px; }
+  .asset a.open { color: #7db1ff; font-size: 13px; }
+  .linkbox { word-break: break-all; font-size: 13px; background: #0b1220; border: 1px solid #22314d; border-radius: 8px; padding: 9px 10px; margin: 6px 0 8px; }
+  /* View-as tabs */
+  .tabs { display: flex; gap: 8px; margin: 12px 0; }
+  .tabs button { flex: 1; background: transparent; color: #9fb0c3; border: 1px solid #2c3f5e; font-size: 13px; padding: 9px 6px; }
+  .tabs button.on { background: #2f7cf6; color: #fff; border-color: #2f7cf6; }
 </style>
 </head>
 <body>
@@ -125,10 +180,11 @@
     <div class="links"><a href="#" id="back-login-2">Back to sign in</a></div>
   </section>
 
-  <!-- Home (post sign-in destinations; status comes from /api/config) -->
+  <!-- Home: portal dashboard -->
   <section id="screen-home" class="card hidden">
-    <strong>Home</strong>
-    <div id="home-rows"></div>
+    <p class="greet" id="dash-greet">Welcome</p>
+    <p class="note" id="dash-sub" style="margin-top:0">Loading your portal...</p>
+    <div id="dash-main"></div>
     <div id="admin-section" class="hidden">
       <h3 style="margin:20px 0 4px;font-size:16px">Admin</h3>
       <div id="admin-rows"></div>
@@ -136,18 +192,57 @@
     <button class="ghost" id="signout" type="button" style="margin-top:14px">Sign out</button>
   </section>
 
-  <!-- Admin: view an affiliate's portal (read-only) -->
+  <!-- Journey: medallion worlds + achievement badges -->
+  <section id="screen-journey" class="card hidden">
+    <strong>My Journey</strong>
+    <p class="note" id="journey-summary">Loading your journey...</p>
+    <div id="journey-worlds"></div>
+    <div id="journey-trophy"></div>
+    <h3 style="margin:20px 0 4px;font-size:16px">Achievements</h3>
+    <p class="note" id="journey-ach-summary"></p>
+    <div id="journey-achbar"></div>
+    <div id="journey-ach"></div>
+    <button class="ghost" id="journey-back" type="button" style="margin-top:14px">Back to Home</button>
+  </section>
+
+  <!-- Asset Bank -->
+  <section id="screen-assets" class="card hidden">
+    <strong>Asset Bank</strong>
+    <p class="note">Your links and the materials for your position, all in one place.</p>
+    <h3 class="sect" style="margin-top:8px">Your links</h3>
+    <div id="assets-links"></div>
+    <h3 class="sect">Your materials</h3>
+    <div id="assets-materials"></div>
+    <button class="ghost" id="assets-back" type="button" style="margin-top:14px">Back to Home</button>
+  </section>
+
+  <!-- Admin: view an affiliate's portal, exactly as they see it -->
   <section id="screen-adminview" class="card hidden">
     <strong>View an affiliate</strong>
-    <div class="banner" id="av-banner">Pick an affiliate to see their portal the way they see it. This view is read only.</div>
+    <div class="banner" id="av-banner">Pick an affiliate to see their portal exactly as they see it. This view is read only.</div>
     <label for="av-picker">Affiliate</label>
     <select id="av-picker"></select>
-    <div id="av-profile" style="margin-top:14px"></div>
-    <p class="note" id="av-summary"></p>
-    <div id="av-worlds"></div>
-    <h3 style="margin:20px 0 4px;font-size:16px">Achievements</h3>
-    <p class="note" id="av-ach-summary"></p>
-    <div id="av-ach"></div>
+    <div class="tabs" id="av-tabs">
+      <button type="button" data-avtab="dash" class="on">Dashboard</button>
+      <button type="button" data-avtab="journey">Journey</button>
+      <button type="button" data-avtab="assets">Asset Bank</button>
+    </div>
+    <div id="av-panel-dash"></div>
+    <div id="av-panel-journey" class="hidden">
+      <p class="note" id="av-summary"></p>
+      <div id="av-worlds"></div>
+      <div id="av-trophy"></div>
+      <h3 style="margin:20px 0 4px;font-size:16px">Achievements</h3>
+      <p class="note" id="av-ach-summary"></p>
+      <div id="av-achbar"></div>
+      <div id="av-ach"></div>
+    </div>
+    <div id="av-panel-assets" class="hidden">
+      <h3 class="sect" style="margin-top:8px">Their links</h3>
+      <div id="av-assets-links"></div>
+      <h3 class="sect">Their materials</h3>
+      <div id="av-assets-materials"></div>
+    </div>
     <button class="ghost" id="av-back" type="button" style="margin-top:14px">Back to Home</button>
   </section>
 
@@ -174,8 +269,10 @@
     <div class="banner">Preview with sample data. This is a fully completed journey so you can test the end state. Nothing here belongs to a real affiliate.</div>
     <p class="note" id="demo-summary">Loading preview...</p>
     <div id="demo-worlds"></div>
+    <div id="demo-trophy"></div>
     <h3 style="margin:20px 0 4px;font-size:16px">Achievements</h3>
     <p class="note" id="demo-ach-summary"></p>
+    <div id="demo-achbar"></div>
     <div id="demo-ach"></div>
     <h3 class="sect">Sample feature cards</h3>
     <p class="note">How the rest of the hub reads once an affiliate is fully active. Sample numbers, for layout testing only.</p>
@@ -184,17 +281,6 @@
     <div class="tile" style="margin-bottom:10px"><div class="num">2 links</div><div class="lbl">Booking link and referral link, both live</div></div>
     <div class="tile" style="margin-bottom:10px"><div class="num">4</div><div class="lbl">Team members · light downline summary</div></div>
     <button class="ghost" id="demo-back" type="button" style="margin-top:14px">Back to Home</button>
-  </section>
-
-  <!-- Journey (Phase 2: world map + achievements, state from /api/journey) -->
-  <section id="screen-journey" class="card hidden">
-    <strong>My Journey</strong>
-    <p class="note" id="journey-summary">Loading your journey...</p>
-    <div id="journey-worlds"></div>
-    <h3 style="margin:20px 0 4px;font-size:16px">Achievements</h3>
-    <p class="note" id="journey-ach-summary"></p>
-    <div id="journey-ach"></div>
-    <button class="ghost" id="journey-back" type="button" style="margin-top:14px">Back to Home</button>
   </section>
 
 </main>
@@ -215,6 +301,14 @@
     return fetch(SUPABASE_URL + "/auth/v1" + path, { method: body ? "POST" : "GET", headers: headers, body: body ? JSON.stringify(body) : undefined })
       .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, status: r.status, body: j }; }); });
   }
+  var currentSession = null;
+  var currentMe = null;
+  var hubConfig = null;
+  var ownJourney = null;
+  function apiGet(path) {
+    return fetch(API + path, { headers: { "Authorization": "Bearer " + currentSession.access_token } })
+      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, body: j }; }); });
+  }
   function enterApp(session) {
     currentSession = session;
     saveSession(session);
@@ -225,6 +319,7 @@
           currentMe = res.body;
           if (res.body.role === "admin") { buildAdminRows(); }
           show("screen-home");
+          loadDashboard();
         }
         else if (res.status === 403) {
           document.getElementById("login-msg").textContent =
@@ -242,6 +337,7 @@
   }
   var DESTINATIONS = [
     ["My Journey", "journey"],
+    ["Asset Bank", "assets"],
     ["My Referrals", "referrals"],
     ["My Links", "links"],
     ["My Profile", "profile"],
@@ -250,17 +346,11 @@
     ["Help Desk", "helpdesk"],
     ["Concierge", "concierge"]
   ];
-  var currentSession = null;
-  var currentMe = null;
   function show(id) {
     ["screen-login", "screen-create", "screen-setpw", "screen-home", "screen-journey",
-     "screen-adminview", "screen-insights", "screen-demo"].forEach(function (s) {
+     "screen-assets", "screen-adminview", "screen-insights", "screen-demo"].forEach(function (s) {
       document.getElementById(s).classList.toggle("hidden", s !== id);
     });
-  }
-  function apiGet(path) {
-    return fetch(API + path, { headers: { "Authorization": "Bearer " + currentSession.access_token } })
-      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, body: j }; }); });
   }
   function buildAdminRows() {
     document.getElementById("admin-section").classList.remove("hidden");
@@ -276,46 +366,93 @@
     });
   }
   // Phase definitions live in the shell (Client Hub split): names, order,
-  // and blurbs. Milestone and achievement state comes from /api/journey.
+  // blurbs, medallion icon and accent per world. Milestone and achievement
+  // state comes from /api/journey.
+  var ICONS = {
+    check: "M9.5 16.2 5.3 12l-1.4 1.4 5.6 5.6 12-12L20.1 5.6z",
+    flag: "M6 3h2v18H6zM10 4h9l-2.5 4L19 12h-9z",
+    lock: "M12 2a5 5 0 0 0-5 5v3H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-1V7a5 5 0 0 0-5-5zm-3 8V7a3 3 0 1 1 6 0v3z",
+    bank: "M12 2 3 7v2h18V7zm-7 7v8H3v2h18v-2h-2V9h-3v8h-3V9h-3v8H7z",
+    globe: "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm7 6h-3a15 15 0 0 0-1.3-3.3A8 8 0 0 1 19 8zM12 4a14 14 0 0 1 1.9 4h-3.8A14 14 0 0 1 12 4zM5 8a8 8 0 0 1 3.3-3.3A15 15 0 0 0 7 8zm-1 4a8 8 0 0 1 .3-2h3.4a17 17 0 0 0 0 4H4.3a8 8 0 0 1-.3-2zm4.3 7.3A15 15 0 0 1 7 16H5a8 8 0 0 0 3.3 3.3zM10 14h4a17 17 0 0 1-2 4.5A17 17 0 0 1 10 14zm0-2a17 17 0 0 1 0-4h4a17 17 0 0 1 0 4zm2 7.9A14 14 0 0 0 13.9 16h3.8A8 8 0 0 1 12 19.9zM16.3 14a17 17 0 0 0 0-4h3.4a8 8 0 0 1 0 4z",
+    doc: "M6 2h9l5 5v15H6zm8 1.5V8h4.5zM9 12h6v2H9zm0 4h6v2H9z",
+    box: "M12 3 2 8.5 12 14l10-5.5zM4 12.7V17l8 4.5 8-4.5v-4.3L12 17z",
+    link: "M10.6 13.4a4 4 0 0 0 5.7 0l3-3a4 4 0 1 0-5.7-5.7l-1.5 1.5 1.4 1.4 1.5-1.5a2 2 0 1 1 2.9 2.9l-3 3a2 2 0 0 1-2.9 0zM13.4 10.6a4 4 0 0 0-5.7 0l-3 3a4 4 0 1 0 5.7 5.7l1.5-1.5-1.4-1.4-1.5 1.5a2 2 0 1 1-2.9-2.9l3-3a2 2 0 0 1 2.9 0z",
+    bolt: "M13 2 4 14h6l-1 8 9-12h-6z",
+    key: "M21 10h-8.35C12.24 6.99 9.55 5 6.5 5 3.46 5 1 7.46 1 10.5S3.46 16 6.5 16c.7 0 1.38-.11 2-.32L11 18.17V21h4v-4h3v-3h3v-4zM6.5 13C5.12 13 4 11.88 4 10.5S5.12 8 6.5 8 9 9.12 9 10.5 7.88 13 6.5 13z",
+    star: "M12 2l2.9 6.3 6.9.8-5.1 4.7 1.4 6.8L12 17.2 5.9 20.6l1.4-6.8L2.2 9.1l6.9-.8z",
+    bulb: "M5 20h14v2H5zM12 2a7 7 0 0 1 7 7c0 2.4-1.2 3.9-2.3 5.2-.9 1-1.7 1.9-1.7 3.3h-6c0-1.4-.8-2.3-1.7-3.3C6.2 12.9 5 11.4 5 9a7 7 0 0 1 7-7z",
+    play: "M8 5v14l11-7z",
+    list: "M4 5h16v2H4zm0 6h16v2H4zm0 6h10v2H4z",
+    trophy: "M6 2h12v2h4v3a5 5 0 0 1-5 5h-.42A6 6 0 0 1 13 15.92V18h4v2H7v-2h4v-2.08A6 6 0 0 1 7.42 12H7a5 5 0 0 1-5-5V4h4zm-2 6v1a3 3 0 0 0 3 3V6zm16 0h-3v4a3 3 0 0 0 3-3z",
+    phone: "M6.6 10.8c1.4 2.8 3.8 5.1 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.4.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1C10.6 21 3 13.4 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.2.2 2.5.6 3.6.1.3 0 .7-.2 1z",
+    calendar: "M7 2v2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-2V2h-2v2H9V2zm12 8v10H5V10z",
+    book: "M6 2h13a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zm0 2v14h13V4z",
+    chat: "M4 2h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H8l-6 4V4a2 2 0 0 1 2-2z",
+    chats: "M8 3h13a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-8l-5 4V4a1 1 0 0 1 0-1zM3 7H2v12l3-3h4v-2H6.5L4 16.5V8H3z",
+    users: "M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zm7 .5a3.5 3.5 0 1 0-1.4-6.7 5 5 0 0 1 0 5.4c.5.3 1 .7 1.4 1.3zM9 13c-2.9 0-7 1.4-7 3.5V20h14v-3.5C16 14.4 11.9 13 9 13zm8.5.3c2.3.4 4.5 1.6 4.5 3.2V20h-4v-3.5c0-1.2-.2-2.3-.5-3.2z",
+    dollar: "M12 1a11 11 0 1 0 0 22 11 11 0 0 0 0-22zm1 17.9V20h-2v-1.1c-1.9-.2-3.4-1.2-3.5-3h2.2c.1.9.8 1.5 2.3 1.5 1.3 0 2-.6 2-1.4 0-.7-.4-1.1-2.2-1.5-1.9-.4-3.6-1-3.6-3 0-1.7 1.3-2.9 3.3-3.1V4.5h2v1.1c1.9.2 3.2 1.3 3.3 3h-2.2c-.1-.8-.7-1.4-2.1-1.4-1.2 0-1.9.5-1.9 1.3 0 .8.6 1 2.3 1.4 1.9.4 3.5 1.1 3.5 3.1 0 1.8-1.4 3-3.4 3.2z",
+    cash: "M2 6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2zm10 2a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM5 7.5A1.5 1.5 0 0 0 6.5 9H7V7.5zm12 9A1.5 1.5 0 0 0 15.5 15H15v1.5z",
+    refresh: "M12 4a8 8 0 0 1 7.4 5H15v2h7V4h-2v3.4A10 10 0 0 0 2 12h2a8 8 0 0 1 8-8zm8 8a8 8 0 0 1-15.4 3H9v-2H2v7h2v-3.4A10 10 0 0 0 22 12z",
+    target: "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-22zm0 4a6 6 0 1 1 0 12 6 6 0 0 1 0-12zm0 4a2 2 0 1 0 0 4 2 2 0 0 0 0-4z"
+  };
+  function icon(name) {
+    return "<svg viewBox='0 0 24 24' aria-hidden='true'><path d='" + (ICONS[name] || ICONS.star) + "'/></svg>";
+  }
   var WORLDS = [
-    ["Onboarding", "Your agreement, tax form, and payout details are on file, and we walk the whole system together."],
-    ["Toolkit", "Your links, scripts, and proof pack, everything you need to start conversations."],
-    ["Outreach", "Conversations started, questions handled, and calls booked on your link."],
-    ["First Results", "Your first referrals move through the HaydenWorks pipeline."],
-    ["Earner", "Commissions earned and paid, and your pipeline working month to month."],
-    ["Partner", "You operate as a HaydenWorks partner: rhythm, reviews, and team building."]
+    ["Onboarding", "key", "#6cb4f5", "Your agreement, tax form, and payout details are on file, and we walk the whole system together."],
+    ["Toolkit", "box", "#b18cff", "Your links, scripts, and proof pack, everything you need to start conversations."],
+    ["Outreach", "chat", "#37c8b4", "Conversations started, questions handled, and calls booked on your link."],
+    ["First Results", "flag", "#f0c979", "Your first referrals move through the HaydenWorks pipeline."],
+    ["Earner", "dollar", "#7ed07e", "Commissions earned and paid, and your pipeline working month to month."],
+    ["Partner", "trophy", "#f58fb0", "You operate as a HaydenWorks partner: rhythm, reviews, and team building."]
   ];
+  var MS_META = {
+    "Agreement signed": ["doc", "Sign your Referral Affiliate Agreement."],
+    "Tax form filed": ["list", "File your W-9 or W-8BEN with us."],
+    "Payout method set": ["bank", "Set where your commissions land."],
+    "Kickoff call held": ["phone", "Walk the whole system together on a kickoff call."],
+    "Booking link live": ["calendar", "Your personal consultation booking link goes live."],
+    "Referral link live": ["link", "Your referral link goes live, so referrals credit to you."],
+    "Handbook complete": ["book", "Read your Affiliate Handbook end to end."],
+    "First list built": ["target", "Build your first list of owners to talk to."],
+    "First conversation started": ["chat", "Start your first real conversation with an owner."],
+    "10 conversations started": ["chats", "Start ten conversations."],
+    "First booking set": ["check", "Get your first consultation booked on your link."],
+    "First report sent": ["flag", "Send your first report on your conversations."],
+    "First referral in pipeline": ["bolt", "Land your first referral in the pipeline."],
+    "First consultation attended": ["play", "Your first referred consultation happens."],
+    "First client closed": ["star", "Your first referred client signs."],
+    "First commission earned": ["dollar", "Earn your first commission."],
+    "First payout received": ["cash", "Receive your first payout."],
+    "3 clients referred": ["users", "Refer three clients."],
+    "10 referrals in pipeline": ["globe", "Grow to ten referrals in the pipeline."],
+    "Monthly rhythm": ["refresh", "Run your outreach on a steady monthly rhythm."],
+    "First full-cycle deal": ["key", "Close a deal you carried the full cycle."],
+    "Annual review held": ["trophy", "Hold your annual review with HaydenWorks."]
+  };
   function fmtDate(iso) {
     if (!iso) return "";
     var d = new Date(iso + "T12:00:00");
     if (isNaN(d.getTime())) return "";
     return d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
   }
-  function openJourney() {
-    show("screen-journey");
-    var summary = document.getElementById("journey-summary");
-    summary.textContent = "Loading your journey...";
-    if (!currentSession || !currentSession.access_token) {
-      summary.textContent = "Sign in again to see your journey.";
-      return;
-    }
-    fetch(API + "/api/journey", { headers: { "Authorization": "Bearer " + currentSession.access_token } })
-      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, body: j }; }); })
-      .then(function (res) {
-        if (!res.ok) { summary.textContent = "Your journey could not load right now. Try again shortly."; return; }
-        renderJourney(res.body);
-      })
-      .catch(function () { summary.textContent = "Your journey could not load right now. Try again shortly."; });
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
   }
+  // Journey renderer, mirrored on the Client Hub: medallion worlds with a
+  // per-world accent and icon, milestone dots, a trophy bar, and an
+  // achievement badge grid where every badge carries its own emblem and,
+  // while locked, the requirement that earns it. Prefix p selects the
+  // target element set ("journey", "av", "demo").
   function renderJourney(data, p) {
-    p = p || "journey";
     var summary = document.getElementById(p + "-summary");
     summary.textContent = data.totals.done + " of " + data.totals.total + " milestones complete." +
-      (data.profileLinked ? "" : " Your affiliate profile is still being linked, so nothing shows as complete yet.");
+      (data.profileLinked ? "" : " The affiliate profile is still being linked, so nothing shows as complete yet.") +
+      ((data.youAreHere && data.youAreHere.complete) ? " Journey complete." : "");
     var here = data.youAreHere || {};
-    if (here.complete) {
-      summary.textContent += " Journey complete.";
-    }
     var wrap = document.getElementById(p + "-worlds");
     wrap.innerHTML = "";
     var byWorld = {};
@@ -323,54 +460,232 @@
     WORLDS.forEach(function (def) {
       var w = byWorld[def[0]];
       if (!w) return;
-      var box = document.createElement("div");
-      box.className = "world";
+      var worldDone = w.done === w.total;
       var isHere = here.world === w.name;
-      var h = document.createElement("h3");
-      h.textContent = w.name;
-      if (isHere) { var tag = document.createElement("span"); tag.className = "here"; tag.textContent = "You are here"; h.appendChild(tag); }
-      box.appendChild(h);
-      var blurb = document.createElement("p");
-      blurb.className = "blurb";
-      blurb.textContent = def[1];
-      box.appendChild(blurb);
-      var count = document.createElement("div");
-      count.className = "count";
-      count.textContent = w.done + " of " + w.total + " complete";
-      box.appendChild(count);
+      var box = el("div", "jworld " + (worldDone ? "done" : isHere ? "current" : "locked"));
+      box.style.setProperty("--acc", def[2]);
+      var medalWrap = el("div", "jmedal-wrap");
+      if (isHere) { medalWrap.appendChild(el("span", "jhere", "You are here")); }
+      var medal = el("div", "jmedal");
+      medal.innerHTML = icon(def[1]);
+      medalWrap.appendChild(medal);
+      box.appendChild(medalWrap);
+      var card = el("div", "jcard");
+      var head = el("div", "jcard-head");
+      head.appendChild(el("span", "jname", w.name));
+      head.appendChild(el("span", "jstate", worldDone ? "Complete" : isHere ? "In progress" : "Ahead"));
+      card.appendChild(head);
+      card.appendChild(el("p", "jexpect", def[3]));
+      var miles = el("div", "jmiles");
       w.milestones.forEach(function (m) {
-        var row = document.createElement("div");
-        row.className = "ms" + (m.status === "Done" ? " done" : "") +
-          (isHere && here.milestone === m.name ? " current" : "");
-        var name = document.createElement("span");
-        name.textContent = m.name;
-        var st = document.createElement("span");
-        st.className = "st";
-        st.textContent = m.status === "Done" ? "Done · " + fmtDate(m.deliveredDate) : m.status;
-        row.appendChild(name);
-        row.appendChild(st);
-        box.appendChild(row);
+        var isNow = isHere && here.milestone === m.name;
+        var row = el("div", "jmile" + (m.status === "Done" ? " done" : isNow ? " now" : ""));
+        var title = el("span", "jmile-title");
+        title.appendChild(el("span", "jdot"));
+        title.appendChild(el("span", null, m.name));
+        row.appendChild(title);
+        row.appendChild(el("span", "jst", m.status === "Done" ? "Done · " + fmtDate(m.deliveredDate) : m.status === "In progress" ? "In progress" : ""));
+        miles.appendChild(row);
       });
+      card.appendChild(miles);
+      box.appendChild(card);
       wrap.appendChild(box);
     });
-    var ach = document.getElementById(p + "-ach");
-    ach.innerHTML = "";
-    var earned = 0;
+    var earned = (data.achievements || []).filter(function (a) { return a.earned; }).length;
+    var trophy = document.getElementById(p + "-trophy");
+    trophy.innerHTML = "";
+    var tbar = el("div", "jtrophy");
+    var tmedal = el("div", "jtrophy-medal");
+    tmedal.innerHTML = icon("trophy");
+    tbar.appendChild(tmedal);
+    var ttext = el("div");
+    ttext.appendChild(el("span", "jtrophy-name", "Achievements"));
+    ttext.appendChild(el("span", "jtrophy-sub", earned + " of " + (data.achievements || []).length + " badges earned"));
+    tbar.appendChild(ttext);
+    trophy.appendChild(tbar);
+    var achSummary = document.getElementById(p + "-ach-summary");
+    achSummary.textContent = earned + " of " + (data.achievements || []).length + " achievements earned.";
+    var achBar = document.getElementById(p + "-achbar");
+    achBar.innerHTML = "";
+    var barOuter = el("div", "ach-bar");
+    var barFill = document.createElement("div");
+    barFill.style.width = ((data.achievements || []).length ? Math.round((earned / data.achievements.length) * 100) : 0) + "%";
+    barOuter.appendChild(barFill);
+    achBar.appendChild(barOuter);
+    var grid = document.getElementById(p + "-ach");
+    grid.innerHTML = "";
+    grid.className = "ach-grid";
+    var accentByWorld = {};
+    WORLDS.forEach(function (def) { accentByWorld[def[0]] = def[2]; });
     (data.achievements || []).forEach(function (a) {
-      if (a.earned) earned++;
-      var row = document.createElement("div");
-      row.className = "ach" + (a.earned ? " earned" : "");
-      var name = document.createElement("span");
-      name.textContent = a.name;
-      var st = document.createElement("span");
-      st.className = "st";
-      st.textContent = a.earned ? "Earned · " + fmtDate(a.deliveredDate) : "Not yet";
-      row.appendChild(name);
-      row.appendChild(st);
-      ach.appendChild(row);
+      var meta = MS_META[a.name] || ["star", ""];
+      var badge = el("article", "ach-badge " + (a.earned ? "earned" : "locked"));
+      badge.style.setProperty("--acc", accentByWorld[a.world] || "#f0c979");
+      var medal = el("div", "ach-medal");
+      medal.innerHTML = icon(meta[0]);
+      badge.appendChild(medal);
+      badge.appendChild(el("div", "ach-name", a.name));
+      badge.appendChild(el("div", "ach-phase", a.world));
+      if (a.earned) {
+        badge.appendChild(el("div", "ach-date", a.deliveredDate ? "Earned " + fmtDate(a.deliveredDate) : "Earned"));
+      } else {
+        badge.appendChild(el("div", "ach-req", meta[1]));
+      }
+      grid.appendChild(badge);
     });
-    document.getElementById(p + "-ach-summary").textContent =
-      earned + " of " + (data.achievements || []).length + " achievements earned.";
+  }
+  // Dashboard renderer: progress card, latest badge, destination tiles.
+  // nav(feature) is called when a live tile is tapped; pass null in
+  // read-only contexts where tiles should not navigate.
+  function renderDashboard(container, journey, features, nav) {
+    container.innerHTML = "";
+    if (!journey) {
+      container.appendChild(el("p", "note", "Your portal could not load right now. Try again shortly."));
+      return;
+    }
+    var prog = el("div", "prog-card");
+    prog.appendChild(el("div", "big", journey.totals.done + " of " + journey.totals.total + " milestones"));
+    var bar = el("div", "bar");
+    var fill = document.createElement("div");
+    fill.style.width = (journey.totals.total ? Math.round((journey.totals.done / journey.totals.total) * 100) : 0) + "%";
+    bar.appendChild(fill);
+    prog.appendChild(bar);
+    var here = journey.youAreHere || {};
+    var nextText = here.complete
+      ? "Journey complete. Every world is done."
+      : "You are in " + (here.world || "Onboarding") + ". Next: " + (here.milestone || "");
+    prog.appendChild(el("div", "next", nextText));
+    container.appendChild(prog);
+    var earnedList = (journey.achievements || []).filter(function (a) { return a.earned && a.deliveredDate; });
+    earnedList.sort(function (a, b) { return b.deliveredDate.localeCompare(a.deliveredDate); });
+    if (earnedList.length) {
+      var latest = earnedList[0];
+      var meta = MS_META[latest.name] || ["star", ""];
+      var accentByWorld = {};
+      WORLDS.forEach(function (def) { accentByWorld[def[0]] = def[2]; });
+      var badge = el("div", "ach-badge earned");
+      badge.style.setProperty("--acc", accentByWorld[latest.world] || "#f0c979");
+      var medal = el("div", "ach-medal");
+      medal.innerHTML = icon(meta[0]);
+      badge.appendChild(medal);
+      badge.appendChild(el("div", "ach-name", latest.name));
+      badge.appendChild(el("div", "ach-phase", "Latest achievement · " + latest.world));
+      badge.appendChild(el("div", "ach-date", "Earned " + fmtDate(latest.deliveredDate)));
+      container.appendChild(badge);
+    }
+    var tiles = el("div", "tiles-nav");
+    tiles.style.marginTop = "12px";
+    DESTINATIONS.forEach(function (d) {
+      var on = features && features[d[1]];
+      var t = el("button", "tile-nav" + (on ? " live" : ""));
+      t.type = "button";
+      t.appendChild(el("span", "tn-name", d[0]));
+      var tag = el("span", "tag" + (on ? " live" : ""), on ? "Live" : "Opening soon");
+      t.appendChild(tag);
+      if (on && nav) {
+        (function (feature) { t.addEventListener("click", function () { nav(feature); }); })(d[1]);
+      }
+      tiles.appendChild(t);
+    });
+    container.appendChild(tiles);
+  }
+  function loadDashboard() {
+    var name = (currentMe && (currentMe.displayName || currentMe.email)) || "";
+    document.getElementById("dash-greet").textContent = "Welcome" + (name ? ", " + name.split(" ")[0] : "");
+    document.getElementById("dash-sub").textContent = "Your portal: journey, assets, referrals, and earnings in one place.";
+    apiGet("/api/journey").then(function (res) {
+      ownJourney = res.ok ? res.body : null;
+      renderDashboard(document.getElementById("dash-main"), ownJourney, hubConfig ? hubConfig.features : null, function (feature) {
+        if (feature === "journey") { openJourney(); }
+        else if (feature === "assets") { openAssets(); }
+      });
+    }).catch(function () {
+      renderDashboard(document.getElementById("dash-main"), null, null, null);
+    });
+  }
+  function openJourney() {
+    show("screen-journey");
+    var summary = document.getElementById("journey-summary");
+    if (!currentSession || !currentSession.access_token) {
+      summary.textContent = "Sign in again to see your journey.";
+      return;
+    }
+    if (ownJourney) { renderJourney(ownJourney, "journey"); return; }
+    summary.textContent = "Loading your journey...";
+    apiGet("/api/journey").then(function (res) {
+      if (!res.ok) { summary.textContent = "Your journey could not load right now. Try again shortly."; return; }
+      ownJourney = res.body;
+      renderJourney(res.body, "journey");
+    }).catch(function () { summary.textContent = "Your journey could not load right now. Try again shortly."; });
+  }
+  function renderAssets(linksEl, matsEl, data) {
+    linksEl.innerHTML = "";
+    var links = (data && data.links) || {};
+    [["Booking link", links.booking], ["Referral link", links.referral]].forEach(function (kv) {
+      if (!kv[1]) return;
+      var box = el("div", "asset");
+      box.appendChild(el("div", "a-title", kv[0]));
+      box.appendChild(el("div", "linkbox", kv[1]));
+      var actions = el("div", "a-actions");
+      var open = el("a", "open", "Open");
+      open.href = kv[1];
+      open.target = "_blank";
+      open.rel = "noopener";
+      actions.appendChild(open);
+      var copy = el("button", "ghost", "Copy");
+      copy.type = "button";
+      (function (url, btn) {
+        copy.addEventListener("click", function () {
+          if (navigator.clipboard) {
+            navigator.clipboard.writeText(url).then(function () { btn.textContent = "Copied"; });
+          }
+        });
+      })(kv[1], copy);
+      actions.appendChild(copy);
+      box.appendChild(actions);
+      linksEl.appendChild(box);
+    });
+    if (!linksEl.children.length) {
+      linksEl.appendChild(el("p", "note", "Your links are being set up. They will appear here."));
+    }
+    matsEl.innerHTML = "";
+    ((data && data.materials) || []).forEach(function (m) {
+      var box = el("div", "asset");
+      box.appendChild(el("div", "a-cat", m.category));
+      box.appendChild(el("div", "a-title", m.title));
+      box.appendChild(el("div", "a-desc", m.description));
+      var actions = el("div", "a-actions");
+      var open = el("a", "open", "Open");
+      open.href = m.url;
+      open.target = "_blank";
+      open.rel = "noopener";
+      actions.appendChild(open);
+      box.appendChild(actions);
+      matsEl.appendChild(box);
+    });
+    if (!matsEl.children.length) {
+      matsEl.appendChild(el("p", "note", "No materials yet. Your guides and proof pack will appear here."));
+    }
+  }
+  function openAssets() {
+    show("screen-assets");
+    var linksEl = document.getElementById("assets-links");
+    linksEl.innerHTML = "<p class='note'>Loading your asset bank...</p>";
+    apiGet("/api/assets").then(function (res) {
+      if (!res.ok) { linksEl.innerHTML = "<p class='note'>Your asset bank could not load right now.</p>"; return; }
+      renderAssets(linksEl, document.getElementById("assets-materials"), res.body);
+    }).catch(function () { linksEl.innerHTML = "<p class='note'>Your asset bank could not load right now.</p>"; });
+  }
+  // Admin view-as: renders the affiliate's own dashboard, journey, and
+  // asset bank from the portal bundle, behind a picker and tabs.
+  var avPortal = null;
+  function avTab(name) {
+    ["dash", "journey", "assets"].forEach(function (t) {
+      document.getElementById("av-panel-" + t).classList.toggle("hidden", t !== name);
+    });
+    document.querySelectorAll("#av-tabs button").forEach(function (b) {
+      b.classList.toggle("on", b.getAttribute("data-avtab") === name);
+    });
   }
   function openAdminView() {
     show("screen-adminview");
@@ -387,31 +702,26 @@
         picker.appendChild(opt);
       });
       summary.textContent = "";
-      if (picker.value) { loadAffiliateView(picker.value); }
+      if (picker.value) { loadPortal(picker.value); }
     }).catch(function () { summary.textContent = "The affiliate list could not load right now."; });
   }
-  function loadAffiliateView(email) {
+  function loadPortal(email) {
     var summary = document.getElementById("av-summary");
     summary.textContent = "Loading " + email + "...";
-    apiGet("/api/admin/journey?email=" + encodeURIComponent(email)).then(function (res) {
+    apiGet("/api/admin/portal?email=" + encodeURIComponent(email)).then(function (res) {
       if (!res.ok) { summary.textContent = "That portal could not load right now."; return; }
-      var p = res.body.profile || {};
+      avPortal = res.body;
+      var name = (res.body.profile && res.body.profile.displayName) || res.body.affiliate.email;
       document.getElementById("av-banner").textContent =
-        "You are viewing " + (p.displayName || res.body.affiliate.email) + "'s portal as an admin. This view is read only.";
-      var box = document.getElementById("av-profile");
-      box.innerHTML = "";
-      [["Current phase", p.currentPhase], ["Agreement", p.agreementStatus], ["Tax form", p.taxFormStatus],
-       ["Booking link", p.bookingLink], ["Products approved", (p.productsApproved || []).join(", ")],
-       ["Signed in yet", res.body.affiliate.signedIn ? "Yes" : "Not yet"]].forEach(function (kv) {
-        if (!kv[1]) return;
-        var row = document.createElement("div");
-        row.className = "kv";
-        var k = document.createElement("span"); k.className = "k"; k.textContent = kv[0];
-        var v = document.createElement("span"); v.textContent = kv[1];
-        row.appendChild(k); row.appendChild(v);
-        box.appendChild(row);
-      });
+        "You are viewing " + name + "'s portal exactly as they see it. This view is read only.";
+      renderDashboard(document.getElementById("av-panel-dash"), res.body.journey,
+        hubConfig ? hubConfig.features : null, function (feature) {
+          if (feature === "journey") { avTab("journey"); }
+          else if (feature === "assets") { avTab("assets"); }
+        });
       renderJourney(res.body.journey, "av");
+      renderAssets(document.getElementById("av-assets-links"), document.getElementById("av-assets-materials"), res.body.assets);
+      avTab("dash");
     }).catch(function () { summary.textContent = "That portal could not load right now."; });
   }
   function openInsights() {
@@ -426,34 +736,26 @@
       tiles.innerHTML = "";
       [[t.activeAffiliates, "Active affiliates"], [t.milestonesDone, "Milestones completed"],
        [t.avgPct + "%", "Average journey completion"], [t.signedIn, "Affiliates signed in"]].forEach(function (x) {
-        var tile = document.createElement("div");
-        tile.className = "tile";
-        var num = document.createElement("div"); num.className = "num"; num.textContent = x[0];
-        var lbl = document.createElement("div"); lbl.className = "lbl"; lbl.textContent = x[1];
-        tile.appendChild(num); tile.appendChild(lbl);
+        var tile = el("div", "tile");
+        tile.appendChild(el("div", "num", String(x[0])));
+        tile.appendChild(el("div", "lbl", x[1]));
         tiles.appendChild(tile);
       });
       var board = document.getElementById("ins-board");
       board.innerHTML = "";
       (d.leaderboard || []).forEach(function (a) {
-        var row = document.createElement("div");
-        row.className = "lb";
-        var rank = document.createElement("div");
-        rank.className = "rank" + (a.rank === 1 ? " top" : "");
-        rank.textContent = a.rank;
-        var who = document.createElement("div");
-        who.className = "who";
-        var nm = document.createElement("div"); nm.className = "nm"; nm.textContent = a.displayName;
-        var lv = document.createElement("div"); lv.className = "lv";
-        lv.textContent = "Level: " + a.level + " · " + a.done + " of " + a.total + " milestones";
-        var bar = document.createElement("div"); bar.className = "bar";
-        var fill = document.createElement("div"); fill.style.width = a.pct + "%";
+        var row = el("div", "lb");
+        row.appendChild(el("div", "rank" + (a.rank === 1 ? " top" : ""), String(a.rank)));
+        var who = el("div", "who");
+        who.appendChild(el("div", "nm", a.displayName));
+        who.appendChild(el("div", "lv", "Level: " + a.level + " · " + a.done + " of " + a.total + " milestones"));
+        var bar = el("div", "bar");
+        var fill = document.createElement("div");
+        fill.style.width = a.pct + "%";
         bar.appendChild(fill);
-        who.appendChild(nm); who.appendChild(lv); who.appendChild(bar);
-        var pts = document.createElement("div");
-        pts.className = "pts";
-        pts.textContent = a.points + " pts";
-        row.appendChild(rank); row.appendChild(who); row.appendChild(pts);
+        who.appendChild(bar);
+        row.appendChild(who);
+        row.appendChild(el("div", "pts", a.points + " pts"));
         board.appendChild(row);
       });
       if (!(d.leaderboard || []).length) { board.innerHTML = "<p class='note'>No active affiliates yet.</p>"; }
@@ -461,36 +763,31 @@
       worlds.innerHTML = "";
       var maxW = Math.max(1, Math.max.apply(null, (d.worldDistribution || []).map(function (w) { return w.count; })));
       (d.worldDistribution || []).forEach(function (w) {
-        var row = document.createElement("div");
-        row.className = "kv";
-        var k = document.createElement("span"); k.className = "k"; k.textContent = w.world;
-        var v = document.createElement("span"); v.textContent = w.count + (w.count === 1 ? " affiliate" : " affiliates");
-        row.appendChild(k); row.appendChild(v);
+        var row = el("div", "kv");
+        row.appendChild(el("span", "k", w.world));
+        row.appendChild(el("span", null, w.count + (w.count === 1 ? " affiliate" : " affiliates")));
         worlds.appendChild(row);
-        var bar = document.createElement("div"); bar.className = "bar";
-        var fill = document.createElement("div"); fill.style.width = Math.round((w.count / maxW) * 100) + "%";
+        var bar = el("div", "bar");
+        var fill = document.createElement("div");
+        fill.style.width = Math.round((w.count / maxW) * 100) + "%";
         bar.appendChild(fill);
         worlds.appendChild(bar);
       });
       var wins = document.getElementById("ins-wins");
       wins.innerHTML = "";
       (d.recentWins || []).forEach(function (w) {
-        var row = document.createElement("div");
-        row.className = "kv";
-        var k = document.createElement("span"); k.textContent = w.affiliate + " · " + w.milestone;
-        var v = document.createElement("span"); v.className = "k"; v.textContent = fmtDate(w.date);
-        row.appendChild(k); row.appendChild(v);
+        var row = el("div", "kv");
+        row.appendChild(el("span", null, w.affiliate + " · " + w.milestone));
+        row.appendChild(el("span", "k", fmtDate(w.date)));
         wins.appendChild(row);
       });
       if (!(d.recentWins || []).length) { wins.innerHTML = "<p class='note'>No completed milestones yet.</p>"; }
       var att = document.getElementById("ins-attention");
       att.innerHTML = "";
       (d.needsAttention || []).forEach(function (a) {
-        var row = document.createElement("div");
-        row.className = "kv";
-        var k = document.createElement("span"); k.textContent = a.displayName;
-        var v = document.createElement("span"); v.className = "k"; v.textContent = a.reason;
-        row.appendChild(k); row.appendChild(v);
+        var row = el("div", "kv");
+        row.appendChild(el("span", null, a.displayName));
+        row.appendChild(el("span", "k", a.reason));
         att.appendChild(row);
       });
       if (!(d.needsAttention || []).length) { att.innerHTML = "<p class='note'>Nobody is stalled. Everyone is moving.</p>"; }
@@ -570,34 +867,24 @@
   });
   document.getElementById("back-login-1").addEventListener("click", function (e) { e.preventDefault(); show("screen-login"); });
   document.getElementById("back-login-2").addEventListener("click", function (e) { e.preventDefault(); show("screen-login"); });
-  document.getElementById("signout").addEventListener("click", function () { currentSession = null; currentMe = null; clearSession(); show("screen-login"); });
+  document.getElementById("signout").addEventListener("click", function () { currentSession = null; currentMe = null; ownJourney = null; clearSession(); show("screen-login"); });
   document.getElementById("journey-back").addEventListener("click", function () { show("screen-home"); });
+  document.getElementById("assets-back").addEventListener("click", function () { show("screen-home"); });
   document.getElementById("av-back").addEventListener("click", function () { show("screen-home"); });
   document.getElementById("ins-back").addEventListener("click", function () { show("screen-home"); });
   document.getElementById("demo-back").addEventListener("click", function () { show("screen-home"); });
   document.getElementById("av-picker").addEventListener("change", function () {
-    if (this.value) { loadAffiliateView(this.value); }
+    if (this.value) { loadPortal(this.value); }
+  });
+  document.querySelectorAll("#av-tabs button").forEach(function (b) {
+    b.addEventListener("click", function () { avTab(b.getAttribute("data-avtab")); });
   });
   var existing = loadSession();
   if (existing && existing.access_token) { enterApp(existing); }
-  // Render destination rows from the function's public config (fail-closed:
-  // anything not explicitly enabled reads as opening soon, never as live).
   fetch(API + "/api/config").then(function (r) { return r.json(); }).then(function (cfg) {
-    var rows = document.getElementById("home-rows");
-    DESTINATIONS.forEach(function (d) {
-      var on = cfg && cfg.features && cfg.features[d[1]];
-      var row = document.createElement("div");
-      row.className = "row";
-      row.innerHTML = "<span></span><span class='tag" + (on ? " live" : "") + "'>" + (on ? "Live" : "Opening soon") + "</span>";
-      row.firstChild.textContent = d[0];
-      if (on && d[1] === "journey") {
-        row.classList.add("tap");
-        row.addEventListener("click", openJourney);
-      }
-      rows.appendChild(row);
-    });
-  }).catch(function () { /* shell still renders; config unreachable reads as not live */ });
-  // Recovery / invite links land on the set-password screen.
+    hubConfig = cfg;
+    if (currentMe && ownJourney) { loadDashboard(); }
+  }).catch(function () { /* dashboard still renders with features unknown */ });
   if (location.hash.indexOf("type=recovery") !== -1 || location.hash.indexOf("type=invite") !== -1) {
     show("screen-setpw");
   }
