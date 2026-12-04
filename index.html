@@ -69,7 +69,7 @@
   <!-- Create account -->
   <section id="screen-create" class="card hidden">
     <strong>Create an account</strong>
-    <p class="note">Use the email your HaydenWorks affiliate agreement is under. Access turns on when your Affiliate Registry row is Active.</p>
+    <p class="note">Use the email on your HaydenWorks affiliate agreement. If your access is not active yet, our team will switch it on for you.</p>
     <label for="create-email">Email</label>
     <input id="create-email" type="email" autocomplete="username">
     <label for="create-password">Password</label>
@@ -123,7 +123,6 @@
     <button class="ghost" id="journey-back" type="button" style="margin-top:14px">Back to Home</button>
   </section>
 
-  <p class="note">Affiliate Hub access is separate from Partner HQ access. Each is granted on its own, and one never comes with the other.</p>
 </main>
 <script>
   var API = "https://fafowzslfscgtahqokpu.supabase.co/functions/v1/affiliate-hub";
@@ -151,7 +150,7 @@
         if (res.ok) { show("screen-home"); }
         else if (res.status === 403) {
           document.getElementById("login-msg").textContent =
-            "This sign-in has no Affiliate Hub access yet. Access turns on when your Affiliate Registry row is Active.";
+            "This sign-in does not have Affiliate Hub access yet. If you believe it should, contact the HaydenWorks team and we will sort it out.";
           show("screen-login");
         } else {
           document.getElementById("login-msg").textContent = "Signed in, but the hub could not verify access. Try again shortly.";
