@@ -26,6 +26,21 @@
   .hidden { display: none; }
   .links { display: flex; gap: 14px; margin-top: 12px; font-size: 13px; }
   .links a { color: #7db1ff; }
+  .row.tap { cursor: pointer; }
+  .world { border: 1px solid #22314d; border-radius: 12px; padding: 14px; margin-top: 12px; }
+  .world h3 { margin: 0 0 2px; font-size: 16px; }
+  .world .blurb { color: #9fb0c3; font-size: 13px; margin: 0 0 10px; line-height: 1.45; }
+  .world .count { font-size: 12px; color: #9fb0c3; }
+  .ms { display: flex; justify-content: space-between; gap: 10px; padding: 7px 0; border-bottom: 1px solid #1b2947; font-size: 14px; }
+  .ms:last-child { border-bottom: 0; }
+  .ms .st { font-size: 12px; color: #9fb0c3; white-space: nowrap; }
+  .ms.done .st { color: #43d17c; }
+  .ms.current { background: #16263f; border-radius: 8px; padding-left: 8px; padding-right: 8px; }
+  .here { font-size: 11px; color: #0b1220; background: #f2b544; border-radius: 6px; padding: 2px 6px; margin-left: 8px; vertical-align: 2px; }
+  .ach { display: flex; justify-content: space-between; gap: 10px; padding: 7px 0; border-bottom: 1px solid #1b2947; font-size: 14px; }
+  .ach:last-child { border-bottom: 0; }
+  .ach .st { font-size: 12px; color: #9fb0c3; white-space: nowrap; }
+  .ach.earned .st { color: #43d17c; }
 </style>
 </head>
 <body>
@@ -97,6 +112,17 @@
     <button class="ghost" id="signout" type="button" style="margin-top:14px">Sign out</button>
   </section>
 
+  <!-- Journey (Phase 2: world map + achievements, state from /api/journey) -->
+  <section id="screen-journey" class="card hidden">
+    <strong>My Journey</strong>
+    <p class="note" id="journey-summary">Loading your journey...</p>
+    <div id="journey-worlds"></div>
+    <h3 style="margin:20px 0 4px;font-size:16px">Achievements</h3>
+    <p class="note" id="journey-ach-summary"></p>
+    <div id="journey-ach"></div>
+    <button class="ghost" id="journey-back" type="button" style="margin-top:14px">Back to Home</button>
+  </section>
+
   <p class="note">Affiliate Hub access is separate from Partner HQ access. Each is granted on its own, and one never comes with the other.</p>
 </main>
 <script>
@@ -117,6 +143,7 @@
       .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, status: r.status, body: j }; }); });
   }
   function enterApp(session) {
+    currentSession = session;
     saveSession(session);
     fetch(API + "/api/me", { headers: { "Authorization": "Bearer " + session.access_token } })
       .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, status: r.status, body: j }; }); })
@@ -146,10 +173,104 @@
     ["Help Desk", "helpdesk"],
     ["Concierge", "concierge"]
   ];
+  var currentSession = null;
   function show(id) {
-    ["screen-login", "screen-create", "screen-setpw", "screen-home"].forEach(function (s) {
+    ["screen-login", "screen-create", "screen-setpw", "screen-home", "screen-journey"].forEach(function (s) {
       document.getElementById(s).classList.toggle("hidden", s !== id);
     });
+  }
+  // Phase definitions live in the shell (Client Hub split): names, order,
+  // and blurbs. Milestone and achievement state comes from /api/journey.
+  var WORLDS = [
+    ["Onboarding", "Your agreement, tax form, and payout details are on file, and we walk the whole system together."],
+    ["Toolkit", "Your links, scripts, and proof pack, everything you need to start conversations."],
+    ["Outreach", "Conversations started, questions handled, and calls booked on your link."],
+    ["First Results", "Your first referrals move through the HaydenWorks pipeline."],
+    ["Earner", "Commissions earned and paid, and your pipeline working month to month."],
+    ["Partner", "You operate as a HaydenWorks partner: rhythm, reviews, and team building."]
+  ];
+  function fmtDate(iso) {
+    if (!iso) return "";
+    var d = new Date(iso + "T12:00:00");
+    if (isNaN(d.getTime())) return "";
+    return d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+  }
+  function openJourney() {
+    show("screen-journey");
+    var summary = document.getElementById("journey-summary");
+    summary.textContent = "Loading your journey...";
+    if (!currentSession || !currentSession.access_token) {
+      summary.textContent = "Sign in again to see your journey.";
+      return;
+    }
+    fetch(API + "/api/journey", { headers: { "Authorization": "Bearer " + currentSession.access_token } })
+      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, body: j }; }); })
+      .then(function (res) {
+        if (!res.ok) { summary.textContent = "Your journey could not load right now. Try again shortly."; return; }
+        renderJourney(res.body);
+      })
+      .catch(function () { summary.textContent = "Your journey could not load right now. Try again shortly."; });
+  }
+  function renderJourney(data) {
+    var summary = document.getElementById("journey-summary");
+    summary.textContent = data.totals.done + " of " + data.totals.total + " milestones complete." +
+      (data.profileLinked ? "" : " Your affiliate profile is still being linked, so nothing shows as complete yet.");
+    var here = data.youAreHere || {};
+    var wrap = document.getElementById("journey-worlds");
+    wrap.innerHTML = "";
+    var byWorld = {};
+    (data.worlds || []).forEach(function (w) { byWorld[w.name] = w; });
+    WORLDS.forEach(function (def) {
+      var w = byWorld[def[0]];
+      if (!w) return;
+      var box = document.createElement("div");
+      box.className = "world";
+      var isHere = here.world === w.name;
+      var h = document.createElement("h3");
+      h.textContent = w.name;
+      if (isHere) { var tag = document.createElement("span"); tag.className = "here"; tag.textContent = "You are here"; h.appendChild(tag); }
+      box.appendChild(h);
+      var blurb = document.createElement("p");
+      blurb.className = "blurb";
+      blurb.textContent = def[1];
+      box.appendChild(blurb);
+      var count = document.createElement("div");
+      count.className = "count";
+      count.textContent = w.done + " of " + w.total + " complete";
+      box.appendChild(count);
+      w.milestones.forEach(function (m) {
+        var row = document.createElement("div");
+        row.className = "ms" + (m.status === "Done" ? " done" : "") +
+          (isHere && here.milestone === m.name ? " current" : "");
+        var name = document.createElement("span");
+        name.textContent = m.name;
+        var st = document.createElement("span");
+        st.className = "st";
+        st.textContent = m.status === "Done" ? "Done · " + fmtDate(m.deliveredDate) : m.status;
+        row.appendChild(name);
+        row.appendChild(st);
+        box.appendChild(row);
+      });
+      wrap.appendChild(box);
+    });
+    var ach = document.getElementById("journey-ach");
+    ach.innerHTML = "";
+    var earned = 0;
+    (data.achievements || []).forEach(function (a) {
+      if (a.earned) earned++;
+      var row = document.createElement("div");
+      row.className = "ach" + (a.earned ? " earned" : "");
+      var name = document.createElement("span");
+      name.textContent = a.name;
+      var st = document.createElement("span");
+      st.className = "st";
+      st.textContent = a.earned ? "Earned · " + fmtDate(a.deliveredDate) : "Not yet";
+      row.appendChild(name);
+      row.appendChild(st);
+      ach.appendChild(row);
+    });
+    document.getElementById("journey-ach-summary").textContent =
+      earned + " of " + (data.achievements || []).length + " achievements earned.";
   }
   document.querySelectorAll("[data-toggle]").forEach(function (btn) {
     btn.addEventListener("click", function () {
@@ -216,7 +337,8 @@
   });
   document.getElementById("back-login-1").addEventListener("click", function (e) { e.preventDefault(); show("screen-login"); });
   document.getElementById("back-login-2").addEventListener("click", function (e) { e.preventDefault(); show("screen-login"); });
-  document.getElementById("signout").addEventListener("click", function () { clearSession(); show("screen-login"); });
+  document.getElementById("signout").addEventListener("click", function () { currentSession = null; clearSession(); show("screen-login"); });
+  document.getElementById("journey-back").addEventListener("click", function () { show("screen-home"); });
   var existing = loadSession();
   if (existing && existing.access_token) { enterApp(existing); }
   // Render destination rows from the function's public config (fail-closed:
@@ -229,6 +351,10 @@
       row.className = "row";
       row.innerHTML = "<span></span><span class='tag" + (on ? " live" : "") + "'>" + (on ? "Live" : "Opening soon") + "</span>";
       row.firstChild.textContent = d[0];
+      if (on && d[1] === "journey") {
+        row.classList.add("tap");
+        row.addEventListener("click", openJourney);
+      }
       rows.appendChild(row);
     });
   }).catch(function () { /* shell still renders; config unreachable reads as not live */ });
