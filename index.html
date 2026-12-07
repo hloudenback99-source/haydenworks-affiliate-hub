@@ -113,9 +113,24 @@
   .asset a.open { color: #7db1ff; font-size: 13px; }
   .linkbox { word-break: break-all; font-size: 13px; background: #0b1220; border: 1px solid #22314d; border-radius: 8px; padding: 9px 10px; margin: 6px 0 8px; }
   /* View-as tabs */
-  .tabs { display: flex; gap: 8px; margin: 12px 0; }
+  .tabs { display: flex; gap: 8px; margin: 12px 0; flex-wrap: wrap; }
   .tabs button { flex: 1; background: transparent; color: #9fb0c3; border: 1px solid #2c3f5e; font-size: 13px; padding: 9px 6px; }
   .tabs button.on { background: #2f7cf6; color: #fff; border-color: #2f7cf6; }
+  /* Forms and lists for referrals, profile, notifications, help desk, concierge */
+  textarea { width: 100%; padding: 11px 12px; border-radius: 10px; border: 1px solid #2c3f5e; background: #0e1729; color: #eef2f7; font-size: 15px; font-family: inherit; }
+  .msg { font-size: 13px; line-height: 1.5; margin-top: 10px; color: #9fb0c3; }
+  .msg.ok { color: #43d17c; }
+  .msg.err { color: #f28b82; }
+  .check { display: flex; align-items: center; gap: 8px; font-size: 14px; color: #eef2f7; margin: 10px 0 0; }
+  .check input { width: auto; flex: none; }
+  .notif { border: 1px solid #22314d; border-radius: 12px; padding: 14px; margin-top: 10px; background: #0e1729; }
+  .notif.unread { border-color: #2f7cf6; }
+  .notif .n-title { font-size: 15px; font-weight: 700; }
+  .notif .n-meta { font-size: 12px; color: #9fb0c3; margin-top: 3px; }
+  .notif .n-body { font-size: 13.5px; line-height: 1.5; margin-top: 7px; }
+  .notif .n-actions { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+  .refrow { cursor: pointer; }
+  .money { color: #43d17c; font-weight: 700; }
 </style>
 </head>
 <body>
@@ -226,6 +241,8 @@
       <button type="button" data-avtab="dash" class="on">Dashboard</button>
       <button type="button" data-avtab="journey">Journey</button>
       <button type="button" data-avtab="assets">Asset Bank</button>
+      <button type="button" data-avtab="referrals">Referrals</button>
+      <button type="button" data-avtab="profile">Profile</button>
     </div>
     <div id="av-panel-dash"></div>
     <div id="av-panel-journey" class="hidden">
@@ -242,6 +259,14 @@
       <div id="av-assets-links"></div>
       <h3 class="sect">Their materials</h3>
       <div id="av-assets-materials"></div>
+    </div>
+    <div id="av-panel-referrals" class="hidden">
+      <h3 class="sect" style="margin-top:8px">Their referrals</h3>
+      <div id="av-ref-list"></div>
+    </div>
+    <div id="av-panel-profile" class="hidden">
+      <h3 class="sect" style="margin-top:8px">Their profile</h3>
+      <div id="av-profile"></div>
     </div>
     <button class="ghost" id="av-back" type="button" style="margin-top:14px">Back to Home</button>
   </section>
@@ -283,6 +308,207 @@
     <button class="ghost" id="demo-back" type="button" style="margin-top:14px">Back to Home</button>
   </section>
 
+  <!-- My Referrals -->
+  <section id="screen-referrals" class="card hidden">
+    <strong>My Referrals</strong>
+    <p class="note">Every client you referred, where they are in the pipeline, and your commission standing. Commission figures appear only after a payment is verified.</p>
+    <div class="tiles" id="ref-tiles"></div>
+    <div id="ref-detail"></div>
+    <label for="ref-stage">Filter by stage</label>
+    <select id="ref-stage"></select>
+    <div id="ref-list" style="margin-top:10px"></div>
+    <p class="msg" id="ref-msg"></p>
+    <button class="ghost" id="ref-back" type="button" style="margin-top:14px">Back to Home</button>
+  </section>
+
+  <!-- My Links -->
+  <section id="screen-links" class="card hidden">
+    <strong>My Links</strong>
+    <p class="note">Your booking link and referral link, ready to copy and share, plus the proof sites to send prospects.</p>
+    <div id="links-links"></div>
+    <h3 class="sect">Proof to share</h3>
+    <div id="links-proof"></div>
+    <button class="ghost" id="links-back" type="button" style="margin-top:14px">Back to Home</button>
+  </section>
+
+  <!-- My Profile -->
+  <section id="screen-profile" class="card hidden">
+    <strong>My Profile</strong>
+    <h3 class="sect" style="margin-top:10px">Contact details</h3>
+    <label for="pf-name">Display name</label>
+    <input id="pf-name" type="text" autocomplete="name">
+    <label for="pf-phone">Phone</label>
+    <input id="pf-phone" type="tel" autocomplete="tel">
+    <label for="pf-contact">Preferred contact method</label>
+    <select id="pf-contact">
+      <option>Email</option>
+      <option>Phone</option>
+      <option>Messenger</option>
+      <option>WhatsApp</option>
+    </select>
+    <label for="pf-market">Market</label>
+    <input id="pf-market" type="text">
+    <button class="primary" id="pf-save" type="button">Save contact details</button>
+    <p class="msg" id="pf-msg"></p>
+    <h3 class="sect">Sign-in email</h3>
+    <p class="note" id="pf-email-note"></p>
+    <label for="pf-newemail">New email</label>
+    <input id="pf-newemail" type="email" autocomplete="email">
+    <button class="ghost" id="pf-email-btn" type="button" style="margin-top:10px">Request email change</button>
+    <p class="msg" id="pf-email-msg"></p>
+    <h3 class="sect">Your terms</h3>
+    <div id="pf-terms"></div>
+    <h3 class="sect">Payout method</h3>
+    <div id="pf-payout"></div>
+    <div id="pf-pending"></div>
+    <label for="pf-pay-type">New payout method</label>
+    <select id="pf-pay-type">
+      <option>Bank Transfer</option>
+      <option>Virtual USD Account</option>
+      <option>Other</option>
+    </select>
+    <label for="pf-pay-desc">Masked descriptor</label>
+    <input id="pf-pay-desc" type="text" placeholder="For example: Bank account ending 1234">
+    <p class="note">Never enter full bank or card details here. A masked descriptor only. Changes are verified by the HaydenWorks team and take effect on the next payout cycle.</p>
+    <button class="ghost" id="pf-pay-btn" type="button">Request payout change</button>
+    <p class="msg" id="pf-pay-msg"></p>
+    <button class="ghost" id="pf-back" type="button" style="margin-top:14px">Back to Home</button>
+  </section>
+
+  <!-- My Team (downline, Affiliate Leads) -->
+  <section id="screen-downline" class="card hidden">
+    <strong>My Team</strong>
+    <p class="note">A light summary of the affiliates under you: referral counts by stage and your override earnings. Your team's own commission amounts and their clients' details stay private.</p>
+    <div id="dl-main"></div>
+    <button class="ghost" id="dl-back" type="button" style="margin-top:14px">Back to Home</button>
+  </section>
+
+  <!-- Notifications -->
+  <section id="screen-notifications" class="card hidden">
+    <strong>Notifications</strong>
+    <label for="nt-type">Type</label>
+    <select id="nt-type"></select>
+    <label for="nt-view">View</label>
+    <select id="nt-view">
+      <option value="active">Active</option>
+      <option value="archived">Archived</option>
+    </select>
+    <button class="ghost" id="nt-readall" type="button" style="margin-top:12px">Mark all read</button>
+    <div id="nt-list"></div>
+    <p class="msg" id="nt-msg"></p>
+    <button class="ghost" id="nt-back" type="button" style="margin-top:14px">Back to Home</button>
+  </section>
+
+  <!-- Help Desk -->
+  <section id="screen-helpdesk" class="card hidden">
+    <strong>Help Desk</strong>
+    <p class="note">One credit balance across every HaydenWorks app. Credits here are the same credits you hold in the Client Hub.</p>
+    <div class="tiles" id="hd-tiles"></div>
+    <div id="hd-buckets"></div>
+    <h3 class="sect">Session costs and packs</h3>
+    <div id="hd-prices"></div>
+    <h3 class="sect">Book a session</h3>
+    <p class="note">Book on the Help Desk calendar first, then hold the credits for that booking here.</p>
+    <div id="hd-book"></div>
+    <label for="hd-booking">Booking reference</label>
+    <input id="hd-booking" type="text" placeholder="For example: hd-booking-1">
+    <label for="hd-bucket">Credit bucket</label>
+    <select id="hd-bucket">
+      <option value="grant">Grant</option>
+      <option value="purchased">Purchased</option>
+      <option value="subscription">Subscription</option>
+      <option value="premium">Premium</option>
+    </select>
+    <label for="hd-kind">Session kind</label>
+    <select id="hd-kind">
+      <option value="standard">Standard · 1 credit</option>
+      <option value="extended">Extended · 2 credits</option>
+      <option value="emergency_standard">Emergency standard · 2 credits</option>
+      <option value="emergency_extended">Emergency extended · 3 credits</option>
+    </select>
+    <label for="hd-when">Scheduled for</label>
+    <input id="hd-when" type="datetime-local">
+    <button class="primary" id="hd-reserve" type="button">Hold credits for this booking</button>
+    <p class="msg" id="hd-msg"></p>
+    <h3 class="sect">Release a hold</h3>
+    <label for="hd-rel-booking">Booking reference</label>
+    <input id="hd-rel-booking" type="text">
+    <label for="hd-rel-reason">Reason</label>
+    <select id="hd-rel-reason">
+      <option value="cancel_in_window">Cancelled in the free window</option>
+      <option value="reschedule">Rescheduling</option>
+      <option value="access_failure">Access failure</option>
+    </select>
+    <button class="ghost" id="hd-release" type="button" style="margin-top:10px">Release hold</button>
+    <p class="msg" id="hd-rel-msg"></p>
+    <h3 class="sect">Your sessions</h3>
+    <div id="hd-sessions"></div>
+    <h3 class="sect">History</h3>
+    <div id="hd-history"></div>
+    <button class="ghost" id="hd-back" type="button" style="margin-top:14px">Back to Home</button>
+  </section>
+
+  <!-- Concierge -->
+  <section id="screen-concierge" class="card hidden">
+    <strong>Concierge</strong>
+    <p class="note">Ask the HaydenWorks team anything. This guide walks you through the hub first.</p>
+    <h3 class="sect" style="margin-top:10px">Guide to your hub</h3>
+    <div id="cg-guide"></div>
+    <h3 class="sect">Ask a question</h3>
+    <label for="cg-text">Your message</label>
+    <textarea id="cg-text" rows="4"></textarea>
+    <label class="check"><input type="checkbox" id="cg-esc"> Ask for a Help Desk escalation</label>
+    <label class="check"><input type="checkbox" id="cg-emerg"> This is an emergency</label>
+    <button class="primary" id="cg-send" type="button">Send to the team</button>
+    <p class="msg" id="cg-msg"></p>
+    <h3 class="sect">Your conversations</h3>
+    <div id="cg-sessions"></div>
+    <button class="ghost" id="cg-back" type="button" style="margin-top:14px">Back to Home</button>
+  </section>
+
+  <!-- Admin: profile requests and Help Desk operations -->
+  <section id="screen-adminops" class="card hidden">
+    <strong>Requests and Help Desk ops</strong>
+    <h3 class="sect" style="margin-top:10px">Profile change requests</h3>
+    <div id="ao-requests"></div>
+    <h3 class="sect">Record a concierge resolution</h3>
+    <label for="ao-session">Session ID</label>
+    <input id="ao-session" type="text">
+    <label for="ao-outcome">Outcome</label>
+    <select id="ao-outcome">
+      <option value="answered">Answered</option>
+      <option value="escalated">Escalated</option>
+      <option value="closed">Closed</option>
+    </select>
+    <label for="ao-text">Resolution text</label>
+    <textarea id="ao-text" rows="3"></textarea>
+    <button class="ghost" id="ao-resolve" type="button" style="margin-top:10px">Record resolution</button>
+    <p class="msg" id="ao-res-msg"></p>
+    <h3 class="sect">Record a Help Desk entry</h3>
+    <label for="ao-email">Affiliate email</label>
+    <input id="ao-email" type="email">
+    <label for="ao-action">Action</label>
+    <select id="ao-action">
+      <option value="helpdesk.grant.record">Grant credits</option>
+      <option value="helpdesk.purchase.record">Record a pack purchase (shadow)</option>
+      <option value="helpdesk.session.debit">Debit a completed session</option>
+      <option value="helpdesk.credit.comp">Comp a session (defect)</option>
+      <option value="helpdesk.credit.refund">Refund credits from a lot</option>
+      <option value="helpdesk.credit.expiry">Expire a lot</option>
+      <option value="helpdesk.escalation.link">Link an escalation</option>
+    </select>
+    <label for="ao-data">Entry data (JSON)</label>
+    <textarea id="ao-data" rows="4" placeholder='{"grantKind":"manual","bucket":"grant","credits":10}'></textarea>
+    <button class="ghost" id="ao-record" type="button" style="margin-top:10px">Record entry</button>
+    <p class="msg" id="ao-rec-msg"></p>
+    <h3 class="sect">Look up a balance</h3>
+    <label for="ao-bal-email">Affiliate email</label>
+    <input id="ao-bal-email" type="email">
+    <button class="ghost" id="ao-bal-btn" type="button" style="margin-top:10px">Look up</button>
+    <div id="ao-bal" style="margin-top:10px"></div>
+    <button class="ghost" id="ao-back" type="button" style="margin-top:14px">Back to Home</button>
+  </section>
+
 </main>
 <script>
   var API = "https://fafowzslfscgtahqokpu.supabase.co/functions/v1/affiliate-hub";
@@ -307,7 +533,26 @@
   var ownJourney = null;
   function apiGet(path) {
     return fetch(API + path, { headers: { "Authorization": "Bearer " + currentSession.access_token } })
-      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, body: j }; }); });
+      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, status: r.status, body: j }; }); });
+  }
+  function newIdemKey() {
+    if (window.crypto && crypto.randomUUID) { return crypto.randomUUID(); }
+    return "idem-" + Date.now() + "-" + Math.random().toString(36).slice(2, 10);
+  }
+  function apiSend(method, path, body) {
+    var headers = { "Authorization": "Bearer " + currentSession.access_token, "Content-Type": "application/json" };
+    if (method === "POST") { headers["Idempotency-Key"] = newIdemKey(); }
+    return fetch(API + path, { method: method, headers: headers, body: body ? JSON.stringify(body) : undefined })
+      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, status: r.status, body: j }; }); });
+  }
+  function money(n) {
+    if (n == null || isNaN(n)) { return ""; }
+    return "$" + Number(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+  function setMsg(id, text, kind) {
+    var m = document.getElementById(id);
+    m.textContent = text || "";
+    m.className = "msg" + (kind ? " " + kind : "");
   }
   function enterApp(session) {
     currentSession = session;
@@ -352,7 +597,9 @@
   ];
   function show(id) {
     ["screen-login", "screen-create", "screen-setpw", "screen-home", "screen-journey",
-     "screen-assets", "screen-adminview", "screen-insights", "screen-demo"].forEach(function (s) {
+     "screen-assets", "screen-adminview", "screen-insights", "screen-demo",
+     "screen-referrals", "screen-links", "screen-profile", "screen-downline",
+     "screen-notifications", "screen-helpdesk", "screen-concierge", "screen-adminops"].forEach(function (s) {
       document.getElementById(s).classList.toggle("hidden", s !== id);
     });
   }
@@ -360,7 +607,7 @@
     document.getElementById("admin-section").classList.remove("hidden");
     var rows = document.getElementById("admin-rows");
     rows.innerHTML = "";
-    [["View an affiliate", openAdminView], ["Insights", openInsights], ["Journey Preview", openDemo]].forEach(function (d) {
+    [["View an affiliate", openAdminView], ["Insights", openInsights], ["Journey Preview", openDemo], ["Requests and Help Desk ops", openAdminOps]].forEach(function (d) {
       var row = document.createElement("div");
       row.className = "row tap";
       row.innerHTML = "<span></span><span class='tag live'>Live</span>";
@@ -600,12 +847,18 @@
     apiGet("/api/journey").then(function (res) {
       ownJourney = res.ok ? res.body : null;
       renderDashboard(document.getElementById("dash-main"), ownJourney, hubConfig ? hubConfig.features : null, function (feature) {
-        if (feature === "journey") { openJourney(); }
-        else if (feature === "assets") { openAssets(); }
+        navFeature(feature);
       });
     }).catch(function () {
       renderDashboard(document.getElementById("dash-main"), null, null, null);
     });
+    apiGet("/api/notifications?tenant=all&type=all&view=active").then(function (res) {
+      if (res.ok && res.body.unreadCount) {
+        document.getElementById("dash-sub").textContent =
+          "Your portal: journey, assets, referrals, and earnings in one place. " +
+          res.body.unreadCount + " unread notification" + (res.body.unreadCount === 1 ? "" : "s") + ".";
+      }
+    }).catch(function () { /* badge is best effort */ });
   }
   function openJourney() {
     show("screen-journey");
@@ -680,11 +933,479 @@
       renderAssets(linksEl, document.getElementById("assets-materials"), res.body);
     }).catch(function () { linksEl.innerHTML = "<p class='note'>Your asset bank could not load right now.</p>"; });
   }
+  function navFeature(feature) {
+    if (feature === "journey") { openJourney(); }
+    else if (feature === "assets") { openAssets(); }
+    else if (feature === "referrals") { openReferrals(); }
+    else if (feature === "links") { openLinks(); }
+    else if (feature === "profile") { openProfile(); }
+    else if (feature === "downline") { openDownline(); }
+    else if (feature === "notifications") { openNotifications(); }
+    else if (feature === "helpdesk") { openHelpDesk(); }
+    else if (feature === "concierge") { openConcierge(); }
+  }
+  // --- My Referrals ---
+  var ownReferrals = null;
+  var REF_STAGES = ["New", "Discovery", "Consultation", "Follow Up", "Awaiting Payment", "Paid/Active", "Launched", "Under Management", "Lost", "N/A"];
+  function referralRow(r) {
+    var row = el("div", "row refrow");
+    var left = el("span", null, r.name || "Referral");
+    row.appendChild(left);
+    var right = el("span", null, "");
+    if (r.commissionAmount != null) {
+      var m = el("span", "money", money(r.commissionAmount));
+      right.appendChild(m);
+    } else {
+      right.appendChild(el("span", "tag", "pending verification"));
+    }
+    row.appendChild(right);
+    row.addEventListener("click", function () { openReferralDetail(r.id); });
+    return row;
+  }
+  function renderReferralList() {
+    var list = document.getElementById("ref-list");
+    list.innerHTML = "";
+    var stage = document.getElementById("ref-stage").value;
+    var rows = (ownReferrals || []).filter(function (r) { return stage === "all" || r.dealStage === stage; });
+    rows.forEach(function (r) {
+      list.appendChild(referralRow(r));
+      var meta = el("p", "note", (r.dealStage || "Stage not set") + " · " + (r.servicePackage || "") +
+        (r.appointmentStatus ? " · Appointment: " + r.appointmentStatus : ""));
+      meta.style.margin = "2px 0 8px";
+      list.appendChild(meta);
+    });
+    if (!rows.length) {
+      list.appendChild(el("p", "note", ownReferrals && ownReferrals.length
+        ? "No referrals in that stage yet."
+        : "No referrals yet. When a client you refer lands in the pipeline, they show up here."));
+    }
+  }
+  function openReferrals() {
+    show("screen-referrals");
+    var sel = document.getElementById("ref-stage");
+    if (!sel.options.length) {
+      var all = document.createElement("option");
+      all.value = "all"; all.textContent = "All stages";
+      sel.appendChild(all);
+      REF_STAGES.forEach(function (s) {
+        var o = document.createElement("option");
+        o.value = s; o.textContent = s;
+        sel.appendChild(o);
+      });
+    }
+    document.getElementById("ref-detail").innerHTML = "";
+    setMsg("ref-msg", "Loading your referrals...");
+    apiGet("/api/referrals").then(function (res) {
+      if (!res.ok) { setMsg("ref-msg", "Your referrals could not load right now.", "err"); return; }
+      setMsg("ref-msg", res.body.profileLinked ? "" : "Your affiliate profile is still being linked, so no referrals show yet.");
+      ownReferrals = res.body.referrals || [];
+      var t = res.body.totals || {};
+      var tiles = document.getElementById("ref-tiles");
+      tiles.innerHTML = "";
+      [[t.totalReferrals || 0, "Referrals"], [money(t.earnedVerified || 0), "Earned, verified payable"],
+       [money(t.paidToDate || 0), "Paid to date"], [t.pendingCount || 0, "Pending verification"]].forEach(function (x) {
+        var tile = el("div", "tile");
+        tile.appendChild(el("div", "num", String(x[0])));
+        tile.appendChild(el("div", "lbl", x[1]));
+        tiles.appendChild(tile);
+      });
+      renderReferralList();
+    }).catch(function () { setMsg("ref-msg", "Your referrals could not load right now.", "err"); });
+  }
+  function openReferralDetail(id) {
+    var box = document.getElementById("ref-detail");
+    box.innerHTML = "<p class='note'>Loading referral...</p>";
+    apiGet("/api/referrals/" + encodeURIComponent(id)).then(function (res) {
+      if (!res.ok) { box.innerHTML = "<p class='note'>That referral could not be opened.</p>"; return; }
+      var r = res.body.referral;
+      box.innerHTML = "";
+      var card = el("div", "asset");
+      card.appendChild(el("div", "a-title", r.name || "Referral"));
+      var lines = [
+        ["Stage", r.dealStage], ["Appointment", r.appointmentStatus], ["Package", r.servicePackage],
+        ["Referred", r.referredDate ? fmtDate(r.referredDate) : null],
+        ["Last contact", r.lastContactDate ? fmtDate(r.lastContactDate) : null],
+        ["Next follow-up", r.nextFollowUpDate ? fmtDate(r.nextFollowUpDate) : null],
+        ["Payment verification", r.paymentVerificationStatus],
+        ["Commission status", r.commissionStatus],
+        ["Commission paid", r.commissionPaidDate ? fmtDate(r.commissionPaidDate) : null]
+      ];
+      lines.forEach(function (kv) {
+        if (kv[1] == null || kv[1] === "") { return; }
+        var row = el("div", "kv");
+        row.appendChild(el("span", "k", kv[0]));
+        row.appendChild(el("span", null, String(kv[1])));
+        card.appendChild(row);
+      });
+      var comm = el("p", "note", "");
+      if (r.commissionAmount != null) {
+        comm.innerHTML = "Commission: <span class='money'>" + money(r.commissionAmount) + "</span> at " +
+          r.ratePercent + "% (" + (r.rateBasis === "setter" ? "setter rate" : "full-cycle rate") + ") on a verified " + money(r.dealValue) + " deal.";
+      } else {
+        comm.textContent = "Commission: pending verification. A figure appears here once the payment is verified.";
+      }
+      card.appendChild(comm);
+      box.appendChild(card);
+    }).catch(function () { box.innerHTML = "<p class='note'>That referral could not be opened.</p>"; });
+  }
+  // --- My Links ---
+  function linkBox(label, url) {
+    var box = el("div", "asset");
+    box.appendChild(el("div", "a-title", label));
+    box.appendChild(el("div", "linkbox", url));
+    var actions = el("div", "a-actions");
+    var open = el("a", "open", "Open");
+    open.href = url; open.target = "_blank"; open.rel = "noopener";
+    actions.appendChild(open);
+    var copy = el("button", "ghost", "Copy");
+    copy.type = "button";
+    copy.addEventListener("click", function () {
+      if (navigator.clipboard) { navigator.clipboard.writeText(url).then(function () { copy.textContent = "Copied"; }); }
+    });
+    actions.appendChild(copy);
+    box.appendChild(actions);
+    return box;
+  }
+  function openLinks() {
+    show("screen-links");
+    var linksEl = document.getElementById("links-links");
+    linksEl.innerHTML = "<p class='note'>Loading your links...</p>";
+    apiGet("/api/links").then(function (res) {
+      if (!res.ok) { linksEl.innerHTML = "<p class='note'>Your links could not load right now.</p>"; return; }
+      linksEl.innerHTML = "";
+      if (res.body.booking) { linksEl.appendChild(linkBox("Booking link", res.body.booking)); }
+      if (res.body.referral) { linksEl.appendChild(linkBox("Referral link", res.body.referral)); }
+      if (!linksEl.children.length) {
+        linksEl.appendChild(el("p", "note", "Your links are being set up. They will appear here."));
+      }
+      var proof = document.getElementById("links-proof");
+      proof.innerHTML = "";
+      (res.body.proof || []).forEach(function (m) {
+        var box = el("div", "asset");
+        box.appendChild(el("div", "a-cat", m.category || "Proof"));
+        box.appendChild(el("div", "a-title", m.title));
+        box.appendChild(el("div", "a-desc", m.description || ""));
+        var actions = el("div", "a-actions");
+        var open = el("a", "open", "Open");
+        open.href = m.url; open.target = "_blank"; open.rel = "noopener";
+        actions.appendChild(open);
+        box.appendChild(actions);
+        proof.appendChild(box);
+      });
+      if (!proof.children.length) { proof.appendChild(el("p", "note", "Proof sites will appear here.")); }
+    }).catch(function () { linksEl.innerHTML = "<p class='note'>Your links could not load right now.</p>"; });
+  }
+  // --- My Profile ---
+  function kv(parent, k, v) {
+    if (v == null || v === "") { return; }
+    var row = el("div", "kv");
+    row.appendChild(el("span", "k", k));
+    row.appendChild(el("span", null, String(v)));
+    parent.appendChild(row);
+  }
+  function renderProfile(data) {
+    var ed = data.editable || {};
+    document.getElementById("pf-name").value = ed.displayName || "";
+    document.getElementById("pf-phone").value = ed.phone || "";
+    if (ed.preferredContactMethod) { document.getElementById("pf-contact").value = ed.preferredContactMethod; }
+    document.getElementById("pf-market").value = ed.market || "";
+    document.getElementById("pf-email-note").textContent =
+      "Your sign-in email is " + (data.email || "") + ". To change it, request the change here, then confirm it from the new inbox. Your hub access and history move with you.";
+    var terms = document.getElementById("pf-terms");
+    terms.innerHTML = "";
+    var t = data.terms || {};
+    kv(terms, "Setter rate", t.setterPercent != null ? t.setterPercent + "%" : null);
+    kv(terms, "Full-cycle rate", t.fullCyclePercent != null ? t.fullCyclePercent + "%" : null);
+    kv(terms, "Override rate", t.overridePercent != null ? t.overridePercent + "%" : null);
+    kv(terms, "Products approved", (t.productsApproved || []).join(", ") || null);
+    kv(terms, "Agreement", t.agreementStatus);
+    kv(terms, "Agreement date", t.agreementDate ? fmtDate(t.agreementDate) : null);
+    kv(terms, "Tax form", t.taxForm ? t.taxForm + (t.taxFormStatus ? " · " + t.taxFormStatus : "") : t.taxFormStatus);
+    kv(terms, "Status", t.affiliateStatus);
+    kv(terms, "Member since", t.memberSince ? fmtDate(t.memberSince) : null);
+    kv(terms, "Current world", t.currentPhase);
+    kv(terms, "Upline", t.upline);
+    if (!terms.children.length) { terms.appendChild(el("p", "note", "Your terms will appear here.")); }
+    var pay = document.getElementById("pf-payout");
+    pay.innerHTML = "";
+    var p = data.payout || {};
+    kv(pay, "Method", p.type);
+    kv(pay, "Descriptor", p.descriptor);
+    kv(pay, "Verified", p.verified === true ? "Yes" : p.verified === false ? "Not yet" : null);
+    if (!pay.children.length) { pay.appendChild(el("p", "note", "No payout method on file yet.")); }
+    var pend = document.getElementById("pf-pending");
+    pend.innerHTML = "";
+    (data.pendingPayoutChanges || []).forEach(function (r) {
+      pend.appendChild(el("p", "note", "Payout change requested: " + (r.payoutMethodType || "") + " · " +
+        (r.payoutDescriptor || "") + ". Waiting on team verification. Takes effect on the next payout cycle."));
+    });
+  }
+  function openProfile() {
+    show("screen-profile");
+    setMsg("pf-msg", "Loading your profile...");
+    apiGet("/api/profile").then(function (res) {
+      if (!res.ok) { setMsg("pf-msg", "Your profile could not load right now.", "err"); return; }
+      setMsg("pf-msg", "");
+      if (!res.body.profileLinked) {
+        setMsg("pf-msg", "Your affiliate profile is still being linked. Your details will appear here.");
+        return;
+      }
+      renderProfile(res.body);
+    }).catch(function () { setMsg("pf-msg", "Your profile could not load right now.", "err"); });
+  }
+  // --- My Team ---
+  function openDownline() {
+    show("screen-downline");
+    var main = document.getElementById("dl-main");
+    main.innerHTML = "<p class='note'>Loading your team...</p>";
+    apiGet("/api/downline").then(function (res) {
+      if (!res.ok) { main.innerHTML = "<p class='note'>Your team could not load right now.</p>"; return; }
+      main.innerHTML = "";
+      if (!res.body.isLead) {
+        main.appendChild(el("p", "note", "Team view opens when you become an Affiliate Lead with affiliates under you."));
+        return;
+      }
+      if (!(res.body.downline || []).length) {
+        main.appendChild(el("p", "note", "No affiliates are linked under you yet. When the team links someone to your name, they appear here."));
+        return;
+      }
+      (res.body.downline || []).forEach(function (d) {
+        var card = el("div", "asset");
+        card.appendChild(el("div", "a-title", d.displayName || "Affiliate"));
+        card.appendChild(el("div", "a-desc", (d.currentPhase || "") + " · " + (d.totalReferrals || 0) + " referrals"));
+        Object.keys(d.countsByStage || {}).forEach(function (stage) {
+          if (!d.countsByStage[stage]) { return; }
+          var row = el("div", "kv");
+          row.appendChild(el("span", "k", stage));
+          row.appendChild(el("span", null, String(d.countsByStage[stage])));
+          card.appendChild(row);
+        });
+        var earn = el("p", "note", "");
+        if (d.overrideEarnings != null) {
+          earn.innerHTML = "Your override earnings from this affiliate: <span class='money'>" + money(d.overrideEarnings) + "</span>" +
+            (d.overridePendingCount ? " · " + d.overridePendingCount + " more pending verification" : "");
+        } else {
+          earn.textContent = "Override earnings appear once your override rate is set and a payment is verified.";
+        }
+        card.appendChild(earn);
+        main.appendChild(card);
+      });
+    }).catch(function () { main.innerHTML = "<p class='note'>Your team could not load right now.</p>"; });
+  }
+  // --- Notifications ---
+  var NOTIF_TYPES = [
+    ["all", "All types"], ["system_update", "System updates"], ["referral_status", "Referral updates"],
+    ["commission_event", "Commissions"], ["milestone", "Milestones"], ["concierge_response", "Concierge"],
+    ["help_desk_call", "Help Desk"], ["payment_term", "Payments & terms"], ["new_leads", "New leads"],
+    ["list_deadline", "List deadlines"], ["stale_lead", "Going stale"]
+  ];
+  var NOTIF_TYPE_LABELS = {};
+  NOTIF_TYPES.forEach(function (x) { NOTIF_TYPE_LABELS[x[0]] = x[1]; });
+  function openNotifications() {
+    show("screen-notifications");
+    var sel = document.getElementById("nt-type");
+    if (!sel.options.length) {
+      NOTIF_TYPES.forEach(function (x) {
+        var o = document.createElement("option");
+        o.value = x[0]; o.textContent = x[1];
+        sel.appendChild(o);
+      });
+    }
+    loadNotifications();
+  }
+  function loadNotifications() {
+    var list = document.getElementById("nt-list");
+    list.innerHTML = "<p class='note'>Loading notifications...</p>";
+    var type = document.getElementById("nt-type").value || "all";
+    var view = document.getElementById("nt-view").value || "active";
+    apiGet("/api/notifications?tenant=all&type=" + encodeURIComponent(type) + "&view=" + encodeURIComponent(view)).then(function (res) {
+      if (!res.ok) {
+        list.innerHTML = "";
+        setMsg("nt-msg", res.status === 501 ? "Notifications are not switched on yet." : "Notifications could not load right now.", "err");
+        return;
+      }
+      setMsg("nt-msg", res.body.unreadCount ? res.body.unreadCount + " unread." : "");
+      list.innerHTML = "";
+      (res.body.notifications || []).forEach(function (n) {
+        var box = el("div", "notif" + (n.state === "unread" ? " unread" : ""));
+        box.appendChild(el("div", "n-title", n.title || "Notification"));
+        var meta = (NOTIF_TYPE_LABELS[n.type] || n.type || "") +
+          (n.createdAt ? " · " + new Date(n.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "") +
+          (n.state && n.state !== "unread" ? " · " + n.state : "");
+        box.appendChild(el("div", "n-meta", meta));
+        if (n.body) { box.appendChild(el("div", "n-body", n.body)); }
+        var actions = el("div", "n-actions");
+        [["read", "Mark read"], ["archived", "Archive"], ["ignored", "Ignore"], ["reported", "Report"]].forEach(function (a) {
+          if (n.state === a[0]) { return; }
+          var b = el("button", "ghost", a[1]);
+          b.type = "button";
+          b.addEventListener("click", function () { setNotificationState(n.id, a[0]); });
+          actions.appendChild(b);
+        });
+        box.appendChild(actions);
+        list.appendChild(box);
+      });
+      if (!list.children.length) {
+        list.appendChild(el("p", "note", view === "archived" ? "Nothing archived." : "Nothing here yet. Referral updates, commissions, and milestones will land here."));
+      }
+    }).catch(function () { list.innerHTML = "<p class='note'>Notifications could not load right now.</p>"; });
+  }
+  function setNotificationState(id, state) {
+    apiSend("POST", "/api/notifications/" + encodeURIComponent(id) + "/state", { state: state }).then(function (res) {
+      if (res.ok) { loadNotifications(); }
+      else { setMsg("nt-msg", "That update did not go through. Try again.", "err"); }
+    }).catch(function () { setMsg("nt-msg", "That update did not go through. Try again.", "err"); });
+  }
+  // --- Help Desk ---
+  function openHelpDesk() {
+    show("screen-helpdesk");
+    setMsg("hd-msg", "Loading your balance...");
+    apiGet("/api/helpdesk/balance").then(function (res) {
+      if (!res.ok) { setMsg("hd-msg", "Help Desk could not load right now.", "err"); return; }
+      setMsg("hd-msg", "");
+      var b = res.body.balance || {};
+      var tiles = document.getElementById("hd-tiles");
+      tiles.innerHTML = "";
+      [[b.totalAvailable || 0, "Credits available"], [b.totalHeld || 0, "Credits on hold"],
+       [b.overdraftOutstanding || 0, "Overdraft outstanding"], [b.expiredPending || 0, "Expired, pending record"]].forEach(function (x) {
+        var tile = el("div", "tile");
+        tile.appendChild(el("div", "num", String(x[0])));
+        tile.appendChild(el("div", "lbl", x[1]));
+        tiles.appendChild(tile);
+      });
+      var buckets = document.getElementById("hd-buckets");
+      buckets.innerHTML = "";
+      var labels = { premium: "Premium", purchased: "Purchased", subscription: "Subscription", grant: "Grant" };
+      Object.keys(labels).forEach(function (k) {
+        var bk = (b.buckets || {})[k];
+        if (!bk) { return; }
+        var row = el("div", "kv");
+        row.appendChild(el("span", "k", labels[k]));
+        row.appendChild(el("span", null, (bk.available || 0) + " available" + (bk.held ? " · " + bk.held + " held" : "")));
+        buckets.appendChild(row);
+      });
+      var prices = document.getElementById("hd-prices");
+      prices.innerHTML = "";
+      var pr = res.body.prices || {};
+      (pr.packs || []).forEach(function (p) {
+        var row = el("div", "kv");
+        row.appendChild(el("span", "k", p.credits + (p.credits === 1 ? " credit" : " credits")));
+        row.appendChild(el("span", null, money(p.priceCents / 100)));
+        prices.appendChild(row);
+      });
+      if (pr.subscription) {
+        var row2 = el("div", "kv");
+        row2.appendChild(el("span", "k", "Subscription · " + pr.subscription.creditsPerMonth + " credits a month"));
+        row2.appendChild(el("span", null, money(pr.subscription.priceCents / 100) + " / month"));
+        prices.appendChild(row2);
+      }
+      prices.appendChild(el("p", "note", "Standard session 1 credit · Extended 2 · Emergency standard 2 · Emergency extended 3. Checkout opens with live billing; until then the team records purchases for you."));
+      var book = document.getElementById("hd-book");
+      book.innerHTML = "";
+      if (pr.bookingUrl) {
+        var a = el("a", "open", "Open the Help Desk booking calendar");
+        a.href = pr.bookingUrl; a.target = "_blank"; a.rel = "noopener";
+        a.style.color = "#7db1ff"; a.style.fontSize = "14px";
+        book.appendChild(a);
+      }
+    }).catch(function () { setMsg("hd-msg", "Help Desk could not load right now.", "err"); });
+    apiGet("/api/helpdesk/sessions").then(function (res) {
+      var box = document.getElementById("hd-sessions");
+      box.innerHTML = "";
+      if (!res.ok || !(res.body.sessions || []).length) {
+        box.appendChild(el("p", "note", "No Help Desk sessions yet. Sessions linked from a concierge escalation show up here."));
+        return;
+      }
+      (res.body.sessions || []).forEach(function (s) {
+        var row = el("div", "kv");
+        row.appendChild(el("span", null, "Session " + String(s.id || "").slice(0, 8) + (s.emergency ? " · emergency" : "")));
+        row.appendChild(el("span", "k", s.state || ""));
+        box.appendChild(row);
+      });
+    }).catch(function () { /* sessions are best effort */ });
+    apiGet("/api/helpdesk/history").then(function (res) {
+      var box = document.getElementById("hd-history");
+      box.innerHTML = "";
+      if (!res.ok || !(res.body.history || []).length) {
+        box.appendChild(el("p", "note", "No credit activity yet. Grants, purchases, holds, and sessions will be listed here."));
+        return;
+      }
+      (res.body.history || []).forEach(function (h) {
+        var row = el("div", "kv");
+        row.appendChild(el("span", null, h.explanation || h.kind || "Entry"));
+        row.appendChild(el("span", "k", (h.credits > 0 ? "+" : "") + h.credits + " · " + (h.effectiveAt ? fmtDate(String(h.effectiveAt).slice(0, 10)) : "")));
+        box.appendChild(row);
+      });
+    }).catch(function () { /* history is best effort */ });
+  }
+  // --- Concierge ---
+  var cgSessionId = null;
+  function openConcierge() {
+    show("screen-concierge");
+    if (!cgSessionId) { cgSessionId = newIdemKey().replace(/[^A-Za-z0-9_-]/g, "").slice(0, 40); }
+    var guide = document.getElementById("cg-guide");
+    guide.innerHTML = "<p class='note'>Loading the guide...</p>";
+    apiGet("/api/concierge/guide").then(function (res) {
+      guide.innerHTML = "";
+      if (!res.ok) { guide.appendChild(el("p", "note", "The guide could not load right now.")); return; }
+      (res.body.screens || []).forEach(function (s) {
+        var row = el("div", "kv");
+        row.appendChild(el("span", "k", s.screen));
+        row.appendChild(el("span", null, s.what));
+        guide.appendChild(row);
+      });
+    }).catch(function () { guide.innerHTML = "<p class='note'>The guide could not load right now.</p>"; });
+    loadConciergeSessions();
+  }
+  function loadConciergeSessions() {
+    var box = document.getElementById("cg-sessions");
+    box.innerHTML = "<p class='note'>Loading your conversations...</p>";
+    apiGet("/api/concierge/sessions").then(function (res) {
+      box.innerHTML = "";
+      if (!res.ok || !(res.body.sessions || []).length) {
+        box.appendChild(el("p", "note", "No conversations yet. Send your first question above."));
+        return;
+      }
+      (res.body.sessions || []).forEach(function (s) {
+        var card = el("div", "asset");
+        card.appendChild(el("div", "a-title", "Conversation · " + (s.outcome || "open")));
+        (s.messages || []).forEach(function (m) {
+          card.appendChild(el("div", "a-desc", m.message || ""));
+        });
+        if (s.resolution) {
+          card.appendChild(el("div", "a-desc", "Team: " + (s.resolution.resolutionText || "")));
+        }
+        box.appendChild(card);
+      });
+    }).catch(function () { box.innerHTML = "<p class='note'>Your conversations could not load right now.</p>"; });
+  }
+  // --- Admin ops ---
+  function openAdminOps() {
+    show("screen-adminops");
+    var box = document.getElementById("ao-requests");
+    box.innerHTML = "<p class='note'>Loading requests...</p>";
+    apiGet("/api/admin/profile-requests").then(function (res) {
+      box.innerHTML = "";
+      if (!res.ok || !(res.body.requests || []).length) {
+        box.appendChild(el("p", "note", "No profile change requests waiting."));
+        return;
+      }
+      (res.body.requests || []).forEach(function (r) {
+        var row = el("div", "kv");
+        var label = r.kind === "payout_change"
+          ? (r.personEmail || "") + " · payout: " + (r.payoutMethodType || "") + " · " + (r.payoutDescriptor || "")
+          : (r.personEmail || "") + " · email change to " + (r.newEmail || "");
+        row.appendChild(el("span", null, label));
+        row.appendChild(el("span", "k", (r.status || "") + (r.requestedAt ? " · " + fmtDate(String(r.requestedAt).slice(0, 10)) : "")));
+        box.appendChild(row);
+      });
+    }).catch(function () { box.innerHTML = "<p class='note'>Requests could not load right now.</p>"; });
+  }
   // Admin view-as: renders the affiliate's own dashboard, journey, and
   // asset bank from the portal bundle, behind a picker and tabs.
   var avPortal = null;
   function avTab(name) {
-    ["dash", "journey", "assets"].forEach(function (t) {
+    ["dash", "journey", "assets", "referrals", "profile"].forEach(function (t) {
       document.getElementById("av-panel-" + t).classList.toggle("hidden", t !== name);
     });
     document.querySelectorAll("#av-tabs button").forEach(function (b) {
@@ -722,9 +1443,44 @@
         hubConfig ? hubConfig.features : null, function (feature) {
           if (feature === "journey") { avTab("journey"); }
           else if (feature === "assets") { avTab("assets"); }
+          else if (feature === "referrals") { avTab("referrals"); }
+          else if (feature === "profile") { avTab("profile"); }
         });
       renderJourney(res.body.journey, "av");
       renderAssets(document.getElementById("av-assets-links"), document.getElementById("av-assets-materials"), res.body.assets);
+      var avRefs = document.getElementById("av-ref-list");
+      avRefs.innerHTML = "";
+      var avData = res.body.referrals || {};
+      var avTotals = avData.totals || {};
+      avRefs.appendChild(el("p", "note", (avTotals.totalReferrals || 0) + " referrals · Earned, verified: " +
+        money(avTotals.earnedVerified || 0) + " · Paid: " + money(avTotals.paidToDate || 0) +
+        " · Pending verification: " + (avTotals.pendingCount || 0)));
+      (avData.referrals || []).forEach(function (r) {
+        var row = el("div", "row");
+        row.appendChild(el("span", null, r.name || "Referral"));
+        row.appendChild(el("span", "tag", (r.dealStage || "") + (r.commissionAmount != null ? " · " + money(r.commissionAmount) : " · pending verification")));
+        avRefs.appendChild(row);
+      });
+      if (!(avData.referrals || []).length) { avRefs.appendChild(el("p", "note", "No referrals yet.")); }
+      var avProf = document.getElementById("av-profile");
+      avProf.innerHTML = "";
+      var fp = res.body.fullProfile;
+      if (fp && fp.profileLinked) {
+        var ed = fp.editable || {}, tm = fp.terms || {}, po = fp.payout || {};
+        kv(avProf, "Display name", ed.displayName);
+        kv(avProf, "Email", fp.email);
+        kv(avProf, "Phone", ed.phone);
+        kv(avProf, "Preferred contact", ed.preferredContactMethod);
+        kv(avProf, "Market", ed.market);
+        kv(avProf, "Setter rate", tm.setterPercent != null ? tm.setterPercent + "%" : null);
+        kv(avProf, "Full-cycle rate", tm.fullCyclePercent != null ? tm.fullCyclePercent + "%" : null);
+        kv(avProf, "Override rate", tm.overridePercent != null ? tm.overridePercent + "%" : null);
+        kv(avProf, "Agreement", tm.agreementStatus);
+        kv(avProf, "Tax form", tm.taxForm ? tm.taxForm + (tm.taxFormStatus ? " · " + tm.taxFormStatus : "") : tm.taxFormStatus);
+        kv(avProf, "Payout", po.type ? po.type + (po.descriptor ? " · " + po.descriptor : "") : null);
+        kv(avProf, "Member since", tm.memberSince ? fmtDate(tm.memberSince) : null);
+      }
+      if (!avProf.children.length) { avProf.appendChild(el("p", "note", "No profile linked yet.")); }
       avTab("dash");
     }).catch(function () { summary.textContent = "That portal could not load right now."; });
   }
@@ -882,6 +1638,173 @@
   });
   document.querySelectorAll("#av-tabs button").forEach(function (b) {
     b.addEventListener("click", function () { avTab(b.getAttribute("data-avtab")); });
+  });
+  ["ref", "links", "pf", "dl", "nt", "hd", "cg", "ao"].forEach(function (p) {
+    document.getElementById(p + "-back").addEventListener("click", function () { show("screen-home"); });
+  });
+  document.getElementById("ref-stage").addEventListener("change", renderReferralList);
+  document.getElementById("pf-save").addEventListener("click", function () {
+    var body = {
+      displayName: document.getElementById("pf-name").value.trim(),
+      phone: document.getElementById("pf-phone").value.trim(),
+      preferredContactMethod: document.getElementById("pf-contact").value,
+      market: document.getElementById("pf-market").value.trim()
+    };
+    if (!body.displayName) { setMsg("pf-msg", "Display name cannot be empty.", "err"); return; }
+    setMsg("pf-msg", "Saving...");
+    apiSend("PATCH", "/api/profile", body).then(function (res) {
+      if (!res.ok) { setMsg("pf-msg", "Those details did not save. Check them and try again.", "err"); return; }
+      renderProfile(res.body);
+      setMsg("pf-msg", "Saved. Your contact details are updated.", "ok");
+    }).catch(function () { setMsg("pf-msg", "Those details did not save. Try again shortly.", "err"); });
+  });
+  document.getElementById("pf-pay-btn").addEventListener("click", function () {
+    var body = {
+      payoutMethodType: document.getElementById("pf-pay-type").value,
+      payoutDescriptor: document.getElementById("pf-pay-desc").value.trim()
+    };
+    if (!body.payoutDescriptor) { setMsg("pf-pay-msg", "Enter a masked descriptor, for example: Bank account ending 1234.", "err"); return; }
+    setMsg("pf-pay-msg", "Sending your request...");
+    apiSend("POST", "/api/profile/payout-change", body).then(function (res) {
+      if (res.ok) {
+        setMsg("pf-pay-msg", "Request recorded. The team verifies it, and it takes effect on the next payout cycle.", "ok");
+        openProfile();
+      } else if (res.body && res.body.error === "masked_descriptor_required") {
+        setMsg("pf-pay-msg", "That looks like full account details. Use a masked descriptor only, for example: Bank account ending 1234.", "err");
+      } else {
+        setMsg("pf-pay-msg", "That request did not go through. Try again.", "err");
+      }
+    }).catch(function () { setMsg("pf-pay-msg", "That request did not go through. Try again.", "err"); });
+  });
+  document.getElementById("pf-email-btn").addEventListener("click", function () {
+    var newEmail = document.getElementById("pf-newemail").value.trim().toLowerCase();
+    if (!newEmail || newEmail.indexOf("@") === -1) { setMsg("pf-email-msg", "Enter the new email address.", "err"); return; }
+    setMsg("pf-email-msg", "Recording your request...");
+    apiSend("POST", "/api/profile/email-change", { newEmail: newEmail }).then(function (res) {
+      if (!res.ok) { setMsg("pf-email-msg", "That request did not go through. Try again.", "err"); return; }
+      fetch(SUPABASE_URL + "/auth/v1/user", {
+        method: "PUT",
+        headers: { "apikey": PUBLISHABLE_KEY, "Authorization": "Bearer " + currentSession.access_token, "Content-Type": "application/json" },
+        body: JSON.stringify({ email: newEmail })
+      }).then(function (r) { return r.json().then(function (j) { return { ok: r.ok, body: j }; }); })
+        .then(function (r2) {
+          if (r2.ok) {
+            setMsg("pf-email-msg", "Check the new inbox and confirm the change there. Once it is confirmed, your sign-in and hub history move to the new email.", "ok");
+          } else {
+            setMsg("pf-email-msg", "Your request is recorded, but the confirmation email could not be started. Contact the team and they will finish it with you.", "err");
+          }
+        })
+        .catch(function () { setMsg("pf-email-msg", "Your request is recorded, but the confirmation email could not be started. Contact the team.", "err"); });
+    }).catch(function () { setMsg("pf-email-msg", "That request did not go through. Try again.", "err"); });
+  });
+  document.getElementById("nt-type").addEventListener("change", loadNotifications);
+  document.getElementById("nt-view").addEventListener("change", loadNotifications);
+  document.getElementById("nt-readall").addEventListener("click", function () {
+    apiSend("POST", "/api/notifications/read-all", {}).then(function (res) {
+      if (res.ok) { setMsg("nt-msg", "Marked " + (res.body.updated || 0) + " read.", "ok"); loadNotifications(); }
+      else { setMsg("nt-msg", "That did not go through. Try again.", "err"); }
+    }).catch(function () { setMsg("nt-msg", "That did not go through. Try again.", "err"); });
+  });
+  document.getElementById("hd-reserve").addEventListener("click", function () {
+    var bookingId = document.getElementById("hd-booking").value.trim();
+    var when = document.getElementById("hd-when").value;
+    if (!bookingId || /\s/.test(bookingId)) { setMsg("hd-msg", "Enter a booking reference with no spaces.", "err"); return; }
+    if (!when) { setMsg("hd-msg", "Pick the scheduled date and time.", "err"); return; }
+    var body = {
+      bookingId: bookingId,
+      bucket: document.getElementById("hd-bucket").value,
+      sessionKind: document.getElementById("hd-kind").value,
+      scheduledFor: new Date(when).toISOString()
+    };
+    setMsg("hd-msg", "Holding credits...");
+    apiSend("POST", "/api/helpdesk/reservations", body).then(function (res) {
+      if (res.ok) { setMsg("hd-msg", "Credits held for booking " + bookingId + ".", "ok"); openHelpDesk(); }
+      else {
+        var e = (res.body && res.body.error) || "";
+        setMsg("hd-msg", e === "insufficient_credits" || e === "bucket_insufficient"
+          ? "Not enough credits in that bucket for this session kind."
+          : "That hold did not go through: " + (e || "try again") + ".", "err");
+      }
+    }).catch(function () { setMsg("hd-msg", "That hold did not go through. Try again.", "err"); });
+  });
+  document.getElementById("hd-release").addEventListener("click", function () {
+    var bookingId = document.getElementById("hd-rel-booking").value.trim();
+    if (!bookingId) { setMsg("hd-rel-msg", "Enter the booking reference.", "err"); return; }
+    setMsg("hd-rel-msg", "Releasing...");
+    apiSend("POST", "/api/helpdesk/reservations/release", {
+      bookingId: bookingId,
+      reason: document.getElementById("hd-rel-reason").value
+    }).then(function (res) {
+      if (res.ok) { setMsg("hd-rel-msg", "Hold released for booking " + bookingId + ".", "ok"); openHelpDesk(); }
+      else { setMsg("hd-rel-msg", "That release did not go through: " + ((res.body && res.body.error) || "try again") + ".", "err"); }
+    }).catch(function () { setMsg("hd-rel-msg", "That release did not go through. Try again.", "err"); });
+  });
+  document.getElementById("cg-send").addEventListener("click", function () {
+    var text = document.getElementById("cg-text").value.trim();
+    if (!text) { setMsg("cg-msg", "Write your message first.", "err"); return; }
+    setMsg("cg-msg", "Sending...");
+    apiSend("POST", "/api/concierge/inquiries", {
+      message: text,
+      chatSessionId: cgSessionId,
+      escalation: {
+        requested: document.getElementById("cg-esc").checked,
+        emergency: document.getElementById("cg-emerg").checked
+      }
+    }).then(function (res) {
+      if (res.ok) {
+        setMsg("cg-msg", "Sent. The team replies here in Concierge.", "ok");
+        document.getElementById("cg-text").value = "";
+        loadConciergeSessions();
+      } else {
+        setMsg("cg-msg", "That message did not send: " + ((res.body && res.body.error) || "try again") + ".", "err");
+      }
+    }).catch(function () { setMsg("cg-msg", "That message did not send. Try again.", "err"); });
+  });
+  document.getElementById("ao-resolve").addEventListener("click", function () {
+    var body = {
+      sessionId: document.getElementById("ao-session").value.trim(),
+      outcome: document.getElementById("ao-outcome").value,
+      resolutionText: document.getElementById("ao-text").value.trim()
+    };
+    if (!body.sessionId || !body.resolutionText) { setMsg("ao-res-msg", "Session ID and resolution text are both required.", "err"); return; }
+    apiSend("POST", "/api/admin/concierge/resolutions", body).then(function (res) {
+      if (res.ok) { setMsg("ao-res-msg", "Resolution recorded. The affiliate gets a Concierge notification on their next visit.", "ok"); }
+      else { setMsg("ao-res-msg", "That did not record: " + ((res.body && res.body.error) || "try again") + ".", "err"); }
+    }).catch(function () { setMsg("ao-res-msg", "That did not record. Try again.", "err"); });
+  });
+  document.getElementById("ao-record").addEventListener("click", function () {
+    var email = document.getElementById("ao-email").value.trim().toLowerCase();
+    var data = null;
+    try { data = JSON.parse(document.getElementById("ao-data").value || "{}"); }
+    catch (e) { setMsg("ao-rec-msg", "The entry data is not valid JSON.", "err"); return; }
+    if (!email) { setMsg("ao-rec-msg", "Enter the affiliate email.", "err"); return; }
+    apiSend("POST", "/api/admin/helpdesk/record", {
+      email: email,
+      action: document.getElementById("ao-action").value,
+      data: data
+    }).then(function (res) {
+      if (res.ok) { setMsg("ao-rec-msg", "Entry recorded for " + email + ".", "ok"); }
+      else { setMsg("ao-rec-msg", "That entry did not record: " + ((res.body && res.body.error) || "try again") + ".", "err"); }
+    }).catch(function () { setMsg("ao-rec-msg", "That entry did not record. Try again.", "err"); });
+  });
+  document.getElementById("ao-bal-btn").addEventListener("click", function () {
+    var email = document.getElementById("ao-bal-email").value.trim().toLowerCase();
+    var box = document.getElementById("ao-bal");
+    if (!email) { box.innerHTML = "<p class='note'>Enter the affiliate email.</p>"; return; }
+    box.innerHTML = "<p class='note'>Loading...</p>";
+    apiGet("/api/admin/helpdesk/balance?email=" + encodeURIComponent(email)).then(function (res) {
+      box.innerHTML = "";
+      if (!res.ok) { box.appendChild(el("p", "note", "No balance found for that email.")); return; }
+      var b = res.body.balance || {};
+      box.appendChild(el("p", "note", "Available: " + (b.totalAvailable || 0) + " · Held: " + (b.totalHeld || 0) +
+        " · Overdraft: " + (b.overdraftOutstanding || 0)));
+      (res.body.history || []).forEach(function (h) {
+        var row = el("div", "kv");
+        row.appendChild(el("span", null, h.explanation || h.kind || "Entry"));
+        row.appendChild(el("span", "k", (h.credits > 0 ? "+" : "") + h.credits));
+        box.appendChild(row);
+      });
+    }).catch(function () { box.innerHTML = "<p class='note'>That lookup failed.</p>"; });
   });
   var existing = loadSession();
   if (existing && existing.access_token) { enterApp(existing); }
