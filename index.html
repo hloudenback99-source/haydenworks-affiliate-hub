@@ -1430,10 +1430,13 @@
       if (picker.value) { loadPortal(picker.value); }
     }).catch(function () { summary.textContent = "The affiliate list could not load right now."; });
   }
+  var avLoadSeq = 0;
   function loadPortal(email) {
+    var seq = ++avLoadSeq;
     var summary = document.getElementById("av-summary");
     summary.textContent = "Loading " + email + "...";
     apiGet("/api/admin/portal?email=" + encodeURIComponent(email)).then(function (res) {
+      if (seq !== avLoadSeq) { return; }
       if (!res.ok) { summary.textContent = "That portal could not load right now."; return; }
       avPortal = res.body;
       var name = (res.body.profile && res.body.profile.displayName) || res.body.affiliate.email;
@@ -1627,7 +1630,7 @@
   });
   document.getElementById("back-login-1").addEventListener("click", function (e) { e.preventDefault(); show("screen-login"); });
   document.getElementById("back-login-2").addEventListener("click", function (e) { e.preventDefault(); show("screen-login"); });
-  document.getElementById("signout").addEventListener("click", function () { currentSession = null; currentMe = null; ownJourney = null; document.getElementById("admin-section").classList.add("hidden"); document.getElementById("admin-rows").innerHTML = ""; clearSession(); show("screen-login"); });
+  document.getElementById("signout").addEventListener("click", function () { currentSession = null; currentMe = null; ownJourney = null; ownReferrals = null; avPortal = null; document.getElementById("admin-section").classList.add("hidden"); document.getElementById("admin-rows").innerHTML = ""; ["hd-booking", "hd-rel-booking", "hd-when", "cg-text", "pf-newemail", "pf-pay-desc", "ao-session", "ao-text", "ao-data", "ao-email", "ao-bal-email"].forEach(function (id) { var n = document.getElementById(id); if (n) { n.value = ""; } }); ["hd-msg", "hd-rel-msg", "cg-msg", "pf-msg", "pf-pay-msg", "pf-email-msg", "nt-msg", "ref-msg"].forEach(function (id) { setMsg(id, ""); }); clearSession(); show("screen-login"); });
   document.getElementById("journey-back").addEventListener("click", function () { show("screen-home"); });
   document.getElementById("assets-back").addEventListener("click", function () { show("screen-home"); });
   document.getElementById("av-back").addEventListener("click", function () { show("screen-home"); });
