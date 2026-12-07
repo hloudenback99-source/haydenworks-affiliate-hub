@@ -471,8 +471,10 @@
     <strong>Requests and Help Desk ops</strong>
     <h3 class="sect" style="margin-top:10px">Profile change requests</h3>
     <div id="ao-requests"></div>
+    <h3 class="sect">Concierge conversations</h3>
+    <div id="ao-sessions"><p class="sub">Loading.</p></div>
     <h3 class="sect">Record a concierge resolution</h3>
-    <label for="ao-session">Session ID</label>
+    <label for="ao-session">Session ID (tap a conversation above, or paste one)</label>
     <input id="ao-session" type="text">
     <label for="ao-outcome">Outcome</label>
     <select id="ao-outcome">
@@ -1400,6 +1402,25 @@
         box.appendChild(row);
       });
     }).catch(function () { box.innerHTML = "<p class='note'>Requests could not load right now.</p>"; });
+    var sbox = document.getElementById("ao-sessions");
+    sbox.innerHTML = "<p class='note'>Loading conversations...</p>";
+    apiGet("/api/admin/concierge/sessions").then(function (res) {
+      sbox.innerHTML = "";
+      if (!res.ok || !(res.body.sessions || []).length) {
+        sbox.appendChild(el("p", "note", "No concierge conversations yet."));
+        return;
+      }
+      (res.body.sessions || []).forEach(function (s) {
+        var row = el("div", "kv");
+        var label = (s.actorEmail || s.actorSubject || "") + " · " + s.messageCount + (s.messageCount === 1 ? " message" : " messages") + (s.escalation && s.escalation.emergency ? " · emergency" : (s.escalation && s.escalation.requested ? " · escalation" : ""));
+        var btn = el("button", "ghost", label);
+        btn.type = "button";
+        btn.addEventListener("click", function () { document.getElementById("ao-session").value = s.id; setMsg("ao-res-msg", "Session selected. Write the resolution below and record it.", "ok"); });
+        row.appendChild(btn);
+        row.appendChild(el("span", "k", (s.outcome || "open") + (s.lastMessageAt ? " · " + fmtDate(String(s.lastMessageAt).slice(0, 10)) : "")));
+        sbox.appendChild(row);
+      });
+    }).catch(function () { sbox.innerHTML = "<p class='note'>Conversations could not load right now.</p>"; });
   }
   // Admin view-as: renders the affiliate's own dashboard, journey, and
   // asset bank from the portal bundle, behind a picker and tabs.
