@@ -511,6 +511,25 @@
     <button class="ghost" id="ao-back" type="button" style="margin-top:14px">Back to Home</button>
   </section>
 
+  <!-- Admin: full affiliate roster with the three onboarding states -->
+  <section id="screen-roster" class="card hidden">
+    <strong>Affiliate roster</strong>
+    <p class="sub">Everyone who has ever onboarded with HaydenWorks as an affiliate, with their agreement, registration, and Affiliate Hub status.</p>
+    <div id="ro-counts" style="margin-top:8px"></div>
+    <label for="ro-filter">Show</label>
+    <select id="ro-filter">
+      <option value="all">All affiliates</option>
+      <option value="hub">On the Affiliate Hub</option>
+      <option value="nohub">Not on the Affiliate Hub yet</option>
+      <option value="signed">Agreement signed</option>
+      <option value="unsigned">Agreement not signed</option>
+      <option value="registered">Fully registered</option>
+      <option value="unregistered">Not fully registered</option>
+    </select>
+    <div id="ro-list" style="margin-top:10px"><p class="sub">Loading.</p></div>
+    <button class="ghost" id="ro-back" type="button" style="margin-top:14px">Back to Home</button>
+  </section>
+
 </main>
 <script>
   var API = "https://fafowzslfscgtahqokpu.supabase.co/functions/v1/affiliate-hub";
@@ -601,7 +620,7 @@
     ["screen-login", "screen-create", "screen-setpw", "screen-home", "screen-journey",
      "screen-assets", "screen-adminview", "screen-insights", "screen-demo",
      "screen-referrals", "screen-links", "screen-profile", "screen-downline",
-     "screen-notifications", "screen-helpdesk", "screen-concierge", "screen-adminops"].forEach(function (s) {
+     "screen-notifications", "screen-helpdesk", "screen-concierge", "screen-adminops", "screen-roster"].forEach(function (s) {
       document.getElementById(s).classList.toggle("hidden", s !== id);
     });
   }
@@ -609,7 +628,7 @@
     document.getElementById("admin-section").classList.remove("hidden");
     var rows = document.getElementById("admin-rows");
     rows.innerHTML = "";
-    [["View an affiliate", openAdminView], ["Insights", openInsights], ["Journey Preview", openDemo], ["Requests and Help Desk ops", openAdminOps]].forEach(function (d) {
+    [["View an affiliate", openAdminView], ["Affiliate roster", openRoster], ["Insights", openInsights], ["Journey Preview", openDemo], ["Requests and Help Desk ops", openAdminOps]].forEach(function (d) {
       var row = document.createElement("div");
       row.className = "row tap";
       row.innerHTML = "<span></span><span class='tag live'>Live</span>";
@@ -1381,6 +1400,55 @@
       });
     }).catch(function () { box.innerHTML = "<p class='note'>Your conversations could not load right now.</p>"; });
   }
+  // --- Admin roster ---
+  var rosterData = null;
+  function rosterSigned(r) { return r.agreementStatus === "Signed" || r.agreementStatus === "Countersigned"; }
+  function renderRoster() {
+    var box = document.getElementById("ro-list");
+    if (!box) return;
+    var mode = document.getElementById("ro-filter").value;
+    box.innerHTML = "";
+    var rows = (rosterData || []).filter(function (r) {
+      if (mode === "hub") return r.hubSeat.onboarded;
+      if (mode === "nohub") return !r.hubSeat.onboarded;
+      if (mode === "signed") return rosterSigned(r);
+      if (mode === "unsigned") return !rosterSigned(r);
+      if (mode === "registered") return r.registrationStatus === "Fully registered";
+      if (mode === "unregistered") return r.registrationStatus !== "Fully registered";
+      return true;
+    });
+    if (!rows.length) { box.appendChild(el("p", "note", "No affiliates match this view.")); return; }
+    rows.forEach(function (r) {
+      var card = el("div", "kv");
+      card.style.display = "block";
+      var head = el("div", null, "");
+      head.appendChild(el("strong", null, r.name || r.email || "Affiliate"));
+      if (r.email) head.appendChild(el("span", "k", " · " + r.email));
+      card.appendChild(head);
+      var lines = el("div", null, "");
+      lines.appendChild(el("div", "a-desc", "Agreement: " + (r.agreementStatus || "Not recorded") + (r.agreementDate ? " · " + fmtDate(String(r.agreementDate).slice(0, 10)) : "")));
+      lines.appendChild(el("div", "a-desc", "Registration: " + (r.registrationStatus || "Not recorded") + (r.taxForm ? " · " + r.taxForm + ": " + (r.taxFormStatus || "status not recorded") : "")));
+      lines.appendChild(el("div", "a-desc", "Affiliate Hub: " + (r.hubSeat.onboarded ? "Onboarded (" + (r.hubSeat.status || "seat on record") + ")" : "No seat yet")));
+      card.appendChild(lines);
+      box.appendChild(card);
+    });
+  }
+  function openRoster() {
+    show("screen-roster");
+    var box = document.getElementById("ro-list");
+    box.innerHTML = "<p class='note'>Loading the roster...</p>";
+    apiGet("/api/admin/roster").then(function (res) {
+      if (!res.ok) { box.innerHTML = "<p class='note'>The roster could not load right now.</p>"; return; }
+      rosterData = res.body.roster || [];
+      var c = res.body.counts || {};
+      var counts = document.getElementById("ro-counts");
+      counts.innerHTML = "";
+      counts.appendChild(el("p", "sub",
+        (c.total || 0) + " affiliates on record · " + (c.agreementSigned || 0) + " agreements signed · " +
+        (c.fullyRegistered || 0) + " fully registered · " + (c.hubOnboarded || 0) + " on the Affiliate Hub"));
+      renderRoster();
+    }).catch(function () { box.innerHTML = "<p class='note'>The roster could not load right now.</p>"; });
+  }
   // --- Admin ops ---
   function openAdminOps() {
     show("screen-adminops");
@@ -1663,7 +1731,7 @@
   document.querySelectorAll("#av-tabs button").forEach(function (b) {
     b.addEventListener("click", function () { avTab(b.getAttribute("data-avtab")); });
   });
-  ["ref", "links", "pf", "dl", "nt", "hd", "cg", "ao"].forEach(function (p) {
+  ["ref", "links", "pf", "dl", "nt", "hd", "cg", "ao", "ro"].forEach(function (p) {
     document.getElementById(p + "-back").addEventListener("click", function () { show("screen-home"); });
   });
   document.getElementById("ref-stage").addEventListener("change", renderReferralList);
@@ -1721,6 +1789,7 @@
         .catch(function () { setMsg("pf-email-msg", "Your request is recorded, but the confirmation email could not be started. Contact the team.", "err"); });
     }).catch(function () { setMsg("pf-email-msg", "That request did not go through. Try again.", "err"); });
   });
+  document.getElementById("ro-filter").addEventListener("change", renderRoster);
   document.getElementById("nt-type").addEventListener("change", loadNotifications);
   document.getElementById("nt-view").addEventListener("change", loadNotifications);
   document.getElementById("nt-readall").addEventListener("click", function () {
