@@ -21,6 +21,8 @@
   .row { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid #22314d; font-size: 15px; }
   .row:last-child { border-bottom: 0; }
   .tag { font-size: 12px; color: #f2b544; }
+  .lgnd { display: inline-flex; align-items: center; gap: 6px; margin: 0 10px 6px 0; font-size: 12px; color: #9fb0c3; }
+  .lgnd i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
   .tag.live { color: #43d17c; }
   .note { font-size: 13px; color: #9fb0c3; line-height: 1.5; }
   .hidden { display: none; }
@@ -333,6 +335,17 @@
     <div id="ref-list" style="margin-top:10px"></div>
     <p class="msg" id="ref-msg"></p>
     <button class="ghost" id="ref-back" type="button" style="margin-top:14px">Back to Home</button>
+  </section>
+
+  <!-- Constellation: the Godot module view of the affiliate's own referrals -->
+  <section id="screen-constellation" class="card hidden">
+    <strong>My Constellation</strong>
+    <p class="note">Every client or prospect you referred, as a constellation around you. A dot's color shows where they stand in your pipeline, and the core glows with your recent commission activity. Tap a dot to see who it is.</p>
+    <div id="constellation-legend" style="margin:10px 0 4px"></div>
+    <iframe id="constellation-frame" title="Your referral constellation" style="display:block;width:100%;height:440px;border:1px solid #22314d;border-radius:12px;background:#0b1220"></iframe>
+    <p class="note" id="constellation-detail" style="margin-top:10px">Your constellation is loading.</p>
+    <p class="msg" id="constellation-msg"></p>
+    <button class="ghost" id="constellation-back" type="button" style="margin-top:14px">Back to Home</button>
   </section>
 
   <!-- My Links -->
@@ -652,6 +665,7 @@
     ["My Journey", "journey"],
     ["Asset Bank", "assets"],
     ["My Referrals", "referrals"],
+    ["Constellation", "constellation"],
     ["My Links", "links"],
     ["My Profile", "profile"],
     ["My Team", "downline"],
@@ -663,7 +677,7 @@
     closeAppPanels();
     ["screen-login", "screen-create", "screen-setpw", "screen-home", "screen-journey",
      "screen-assets", "screen-adminview", "screen-insights", "screen-demo",
-     "screen-referrals", "screen-links", "screen-profile", "screen-downline",
+     "screen-referrals", "screen-constellation", "screen-links", "screen-profile", "screen-downline",
      "screen-notifications", "screen-helpdesk", "screen-concierge", "screen-adminops", "screen-roster"].forEach(function (s) {
       document.getElementById(s).classList.toggle("hidden", s !== id);
     });
@@ -1002,6 +1016,7 @@
     if (feature === "journey") { openJourney(); }
     else if (feature === "assets") { openAssets(); }
     else if (feature === "referrals") { openReferrals(); }
+    else if (feature === "constellation") { openConstellation(); }
     else if (feature === "links") { openLinks(); }
     else if (feature === "profile") { openProfile(); }
     else if (feature === "downline") { openDownline(); }
@@ -1113,6 +1128,128 @@
       box.appendChild(card);
     }).catch(function () { box.innerHTML = "<p class='note'>That referral could not be opened.</p>"; });
   }
+  // --- Constellation (Godot module view of the affiliate's own referrals) ---
+  // The module holds no keys and makes no calls: this shell fetches
+  // the signed-in affiliate's referrals through the normal scoped
+  // API, aggregates them per client, and hands the module a payload
+  // of dots. A tap comes back as a dot id and is resolved HERE,
+  // against the same scoped data, so a name is only ever shown for
+  // the affiliate's own clients.
+  var CONSTELLATION_STATES = [
+    ["referred", "Referred", "#7db1ff"],
+    ["conversation", "In conversation", "#f2b544"],
+    ["first_closed", "First deal closed", "#43d17c"],
+    ["second_closed", "Second deal closed", "#eef2f7"],
+    ["ongoing", "Ongoing client", "#2f7cf6"]
+  ];
+  var constellationById = {};
+  var constellationBooted = false;
+  var constellationPayload = null;
+  function daysAgo(dateStr) {
+    if (!dateStr) return null;
+    var t = Date.parse(dateStr);
+    if (isNaN(t)) return null;
+    return (Date.now() - t) / 86400000;
+  }
+  function buildConstellation(referrals) {
+    var byClient = {};
+    (referrals || []).forEach(function (r) {
+      var label = (r.name || "Referral").trim();
+      var key = label.toLowerCase();
+      if (!byClient[key]) byClient[key] = { label: label, rows: [] };
+      byClient[key].rows.push(r);
+    });
+    var dots = [], events = [], volume = 0;
+    constellationById = {};
+    Object.keys(byClient).forEach(function (key) {
+      var c = byClient[key];
+      var paidVerified = 0, ongoing = false, conversation = false, latestActivity = null;
+      var packages = [];
+      c.rows.forEach(function (r) {
+        if (r.paymentVerificationStatus === "Paid - Verified") paidVerified++;
+        if (["Paid/Active", "Launched", "Under Management"].indexOf(r.dealStage) >= 0) ongoing = true;
+        if (["Discovery", "Consultation", "Follow Up", "Awaiting Payment"].indexOf(r.dealStage) >= 0) conversation = true;
+        if (r.servicePackage && packages.indexOf(r.servicePackage) < 0) packages.push(r.servicePackage);
+        [r.lastContactDate, r.commissionPaidDate].forEach(function (d) {
+          if (d && (!latestActivity || d > latestActivity)) latestActivity = d;
+        });
+        // Core glow: recent commission activity. A commission paid
+        // in the last 30 days counts double; a verified payment
+        // with contact in the last 30 days counts once.
+        var paidAge = daysAgo(r.commissionPaidDate);
+        if (paidAge !== null && paidAge <= 30) volume += 2;
+        var contactAge = daysAgo(r.lastContactDate);
+        if (r.paymentVerificationStatus === "Paid - Verified" && contactAge !== null && contactAge <= 30) volume += 1;
+      });
+      var state = ongoing ? "ongoing"
+        : paidVerified >= 2 ? "second_closed"
+        : paidVerified === 1 ? "first_closed"
+        : conversation ? "conversation" : "referred";
+      dots.push({ id: key, state: state });
+      var stateLabel = CONSTELLATION_STATES.filter(function (s) { return s[0] === state; })[0][1];
+      constellationById[key] = {
+        label: c.label, stateLabel: stateLabel,
+        detail: c.label + " · " + stateLabel +
+          (packages.length ? " · " + packages.join(", ") : "") +
+          (paidVerified ? " · " + paidVerified + " verified paid deal" + (paidVerified === 1 ? "" : "s") : "")
+      };
+      var actAge = daysAgo(latestActivity);
+      if (actAge !== null && actAge <= 14) events.push({ recordId: key, type: "activity", at: latestActivity });
+    });
+    if (volume > 10) volume = 10;
+    return { scope: (currentMe && currentMe.email) || "", dots: dots, events: events, volume: volume };
+  }
+  function sendConstellation() {
+    var frame = document.getElementById("constellation-frame");
+    if (frame && frame.contentWindow && constellationPayload) {
+      frame.contentWindow.postMessage({ type: "constellation-data", payload: constellationPayload }, window.location.origin);
+    }
+  }
+  function openConstellation() {
+    show("screen-constellation");
+    var legend = document.getElementById("constellation-legend");
+    if (!legend.children.length) {
+      CONSTELLATION_STATES.forEach(function (s) {
+        var chip = el("span", "lgnd");
+        var dot = document.createElement("i");
+        dot.style.background = s[2];
+        chip.appendChild(dot);
+        chip.appendChild(document.createTextNode(s[1]));
+        legend.appendChild(chip);
+      });
+    }
+    var frame = document.getElementById("constellation-frame");
+    if (!frame.getAttribute("src")) frame.setAttribute("src", "constellation-module.html");
+    var detail = document.getElementById("constellation-detail");
+    detail.textContent = "Your constellation is loading.";
+    setMsg("constellation-msg", "");
+    if (!constellationBooted) {
+      setTimeout(function () {
+        if (!constellationBooted && !document.getElementById("screen-constellation").classList.contains("hidden")) {
+          detail.textContent = "The constellation is taking a while to load. Your My Referrals screen has the same information in a list.";
+        }
+      }, 25000);
+    }
+    apiGet("/api/referrals").then(function (res) {
+      if (!res.ok) { setMsg("constellation-msg", "Your referrals could not load right now.", "err"); return; }
+      ownReferrals = res.body.referrals || [];
+      constellationPayload = buildConstellation(ownReferrals);
+      sendConstellation();
+      detail.textContent = ownReferrals.length
+        ? "Tap a dot to see who it is."
+        : "No referrals yet. When a client you refer lands in the pipeline, they appear here as a dot.";
+    }).catch(function () { setMsg("constellation-msg", "Your referrals could not load right now.", "err"); });
+  }
+  window.addEventListener("message", function (e) {
+    if (e.origin !== window.location.origin) return;
+    var d = e.data || {};
+    if (d.type === "constellation-booted") { constellationBooted = true; sendConstellation(); }
+    else if (d.type === "constellation-tap") {
+      var hit = constellationById[String(d.id || "")];
+      if (hit) document.getElementById("constellation-detail").textContent = hit.detail;
+    }
+  });
+
   // --- My Links ---
   function linkBox(label, url) {
     var box = el("div", "asset");
@@ -1852,6 +1989,7 @@
   ["ref", "links", "pf", "dl", "nt", "hd", "cg", "ao", "ro"].forEach(function (p) {
     document.getElementById(p + "-back").addEventListener("click", function () { show("screen-home"); });
   });
+  document.getElementById("constellation-back").addEventListener("click", function () { show("screen-home"); });
   document.getElementById("ref-stage").addEventListener("change", renderReferralList);
   document.getElementById("pf-save").addEventListener("click", function () {
     var body = {
