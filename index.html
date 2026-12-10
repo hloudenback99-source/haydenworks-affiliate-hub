@@ -150,6 +150,19 @@
      depth, compact enough to never cover a primary action. */
   #back-float { position: fixed; left: 14px; bottom: 14px; z-index: 60; display: inline-flex; align-items: center; gap: 6px; background: #131e33; color: #eef2f7; border: 1px solid #22314f; border-radius: 999px; padding: 8px 13px; font-size: 13px; font-weight: 600; cursor: pointer; box-shadow: 0 4px 14px rgba(0,0,0,.35); }
   #back-float.hidden { display: none; }
+  /* Canonical UI Standard 7: demo chrome. The banner rides the
+     top of the viewport at all times in demo; the support
+     channels (Concierge float, Standard 5 cluster and panels)
+     are absent in demo. */
+  #demo-banner { position: fixed; top: 0; left: 0; right: 0; z-index: 80; display: flex; align-items: center; gap: 10px; background: #2a2113; color: #f5e7c8; border-bottom: 1px solid #6b5518; padding: 8px 14px; font-size: 13px; }
+  #demo-banner.hidden { display: none; }
+  #demo-banner .demo-pill { background: #f2b544; color: #231a05; font-weight: 700; border-radius: 999px; padding: 2px 9px; font-size: 11.5px; letter-spacing: .04em; }
+  #demo-banner .demo-text { flex: 1; }
+  #demo-banner button { background: transparent; color: #f5e7c8; border: 1px solid #6b5518; border-radius: 999px; padding: 5px 12px; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+  body.demo-on main { padding-top: 52px; }
+  body.demo-on #cg-float, body.demo-on #app-cluster, body.demo-on #st-panel, body.demo-on #rp-panel { display: none !important; }
+  #demo-toast { position: fixed; top: 56px; left: 50%; transform: translateX(-50%); z-index: 81; background: #131e33; color: #eef2f7; border: 1px solid #f2b544; border-radius: 10px; padding: 10px 14px; font-size: 13.5px; box-shadow: 0 6px 20px rgba(0,0,0,.45); max-width: min(92vw, 520px); text-align: center; }
+  #demo-toast.hidden { display: none; }
   .app-panel .panel-head { display: flex; justify-content: space-between; align-items: center; }
   .app-panel .panel-x { background: transparent; border: none; color: #9fb0c3; font-size: 16px; cursor: pointer; padding: 2px 6px; }
   #rp-btn svg { display: block; }
@@ -176,6 +189,8 @@
       <a href="#" id="go-create">Create an account</a>
       <a href="#" id="go-forgot">Forgot password</a>
     </div>
+    <button class="ghost" id="login-demo" type="button" style="margin-top:12px">View the demo</button>
+    <p class="note">Explore the Affiliate Hub with fictional data. No account needed, and nothing is saved.</p>
   </section>
 
   <!-- Create account -->
@@ -569,6 +584,8 @@
 
 <!-- Canonical UI Standard 5: app status + bug/suggestion reports -->
 <button id="back-float" class="hidden" type="button" aria-label="Back to Home"><span aria-hidden="true">&#8592;</span><span>Back</span></button>
+<div id="demo-banner" class="hidden"><span class="demo-pill">DEMO</span><span class="demo-text">You are viewing a demo. Everything here is fictional and nothing is saved.</span><button id="demo-exit" type="button">Exit demo</button></div>
+<div id="demo-toast" class="hidden"></div>
 <button id="cg-float" class="hidden" type="button" aria-label="Open the Concierge"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-8.5 8.5 8.5 8.5 0 0 1-3.8-.9L3 21l1.9-5.7a8.5 8.5 0 1 1 16.1-3.8z"/></svg><span>Concierge</span></button>
 <div id="app-cluster">
   <button id="st-btn" type="button"><span id="st-dot"></span><span>App status</span></button>
@@ -616,6 +633,7 @@
   var hubConfig = null;
   var ownJourney = null;
   function apiGet(path) {
+    if (demoMode) { return Promise.resolve(demoApiGet(path)); }
     return fetch(API + path, { headers: { "Authorization": "Bearer " + currentSession.access_token } })
       .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, status: r.status, body: j }; }); });
   }
@@ -624,6 +642,7 @@
     return "idem-" + Date.now() + "-" + Math.random().toString(36).slice(2, 10);
   }
   function apiSend(method, path, body) {
+    if (demoMode) { return demoApiSend(method, path, body); }
     var headers = { "Authorization": "Bearer " + currentSession.access_token, "Content-Type": "application/json" };
     if (method === "POST") { headers["Idempotency-Key"] = newIdemKey(); }
     return fetch(API + path, { method: method, headers: headers, body: body ? JSON.stringify(body) : undefined })
@@ -692,7 +711,7 @@
     // Standard 6: the floating Back rides every signed-in
     // sub-screen; Home and the signed-out screens never show it.
     var bf = document.getElementById("back-float");
-    if (bf) bf.classList.toggle("hidden", !(currentSession && ["screen-home", "screen-login", "screen-create", "screen-setpw"].indexOf(id) < 0));
+    if (bf) bf.classList.toggle("hidden", !((currentSession || demoMode) && ["screen-home", "screen-login", "screen-create", "screen-setpw"].indexOf(id) < 0));
   }
   function buildAdminRows() {
     document.getElementById("admin-section").classList.remove("hidden");
@@ -932,6 +951,18 @@
     container.appendChild(tiles);
   }
   function loadDashboard() {
+    if (demoMode) {
+      var dname = (currentMe && (currentMe.displayName || currentMe.email)) || "";
+      document.getElementById("dash-greet").textContent = "Welcome" + (dname ? ", " + dname.split(" ")[0] : "");
+      var dunread = DEMO.notifications.filter(function (n) { return n.state === "unread"; }).length;
+      document.getElementById("dash-sub").textContent = "Your portal: journey, assets, referrals, and earnings in one place." +
+        (dunread ? " " + dunread + " unread notification" + (dunread === 1 ? "" : "s") + "." : "");
+      ownJourney = DEMO.journey;
+      renderDashboard(document.getElementById("dash-main"), DEMO.journey,
+        { journey: true, assets: true, referrals: true, constellation: true, links: true, profile: true, downline: true, notifications: true, helpdesk: true, concierge: true },
+        function (feature) { navFeature(feature); });
+      return;
+    }
     var name = (currentMe && (currentMe.displayName || currentMe.email)) || "";
     document.getElementById("dash-greet").textContent = "Welcome" + (name ? ", " + name.split(" ")[0] : "");
     document.getElementById("dash-sub").textContent = "Your portal: journey, assets, referrals, and earnings in one place.";
@@ -954,7 +985,7 @@
   function openJourney() {
     show("screen-journey");
     var summary = document.getElementById("journey-summary");
-    if (!currentSession || !currentSession.access_token) {
+    if (!demoMode && (!currentSession || !currentSession.access_token)) {
       summary.textContent = "Sign in again to see your journey.";
       return;
     }
@@ -1036,6 +1067,179 @@
     else if (feature === "helpdesk") { openHelpDesk(); }
     else if (feature === "concierge") { openConcierge(); }
   }
+  // --- Demo (Canonical UI Standard 7) ---
+  // A signed-out demo of the real interface on entirely fictional
+  // data. No account, no sign-in, no authenticated API calls: the
+  // demo runs client-side and in memory only (apiGet and apiSend
+  // are intercepted above while demoMode is on). Interactions work
+  // in memory and persist nothing; contact and outbound actions
+  // are inert with an explicit notice; the Concierge float and the
+  // Standard 5 cluster are hidden by the demo-on body class; exit
+  // returns to the login screen with zero residue.
+  var demoMode = false;
+  var DEMO = null;
+  var DEMO_NOTICE = "Demo mode: contact actions are off. Sign in to work your real referrals.";
+  var demoToastTimer = null;
+  function demoNotice() {
+    var t = document.getElementById("demo-toast");
+    t.textContent = DEMO_NOTICE;
+    t.classList.remove("hidden");
+    if (demoToastTimer) { clearTimeout(demoToastTimer); }
+    demoToastTimer = setTimeout(function () { t.classList.add("hidden"); }, 4200);
+  }
+  function buildDemoData() {
+    var catalog = [
+      ["Onboarding", ["Agreement signed", "Tax form filed", "Payout method set", "Kickoff call held"]],
+      ["Toolkit", ["Booking link live", "Referral link live", "Handbook complete", "First list built"]],
+      ["Outreach", ["First conversation started", "10 conversations started", "First booking set", "First report sent"]],
+      ["First Results", ["First referral in pipeline", "First consultation attended", "First client closed"]],
+      ["Earner", ["First commission earned", "First payout received", "3 clients referred", "10 referrals in pipeline"]],
+      ["Partner", ["Monthly rhythm", "First full-cycle deal", "Annual review held"]]
+    ];
+    var doneDates = { "Agreement signed": "2026-10-01", "Tax form filed": "2026-10-03", "Payout method set": "2026-10-05", "Kickoff call held": "2026-10-09",
+      "Booking link live": "2026-10-12", "Referral link live": "2026-10-12", "Handbook complete": "2026-10-20", "First list built": "2026-10-27",
+      "First conversation started": "2026-11-03", "10 conversations started": "2026-12-07" };
+    var worlds = [], achievements = [], doneCount = 0;
+    catalog.forEach(function (w) {
+      var miles = w[1].map(function (name) {
+        var done = !!doneDates[name];
+        if (done) doneCount++;
+        achievements.push({ name: name, world: w[0], earned: done, deliveredDate: doneDates[name] || null });
+        return { name: name, status: done ? "Done" : (name === "First booking set" ? "In progress" : "Not started"), deliveredDate: doneDates[name] || null };
+      });
+      worlds.push({ name: w[0], done: miles.filter(function (m) { return m.status === "Done"; }).length, total: miles.length, milestones: miles });
+    });
+    var journey = { totals: { done: doneCount, total: 22 }, profileLinked: true,
+      youAreHere: { world: "Outreach", milestone: "First booking set", complete: false }, worlds: worlds, achievements: achievements };
+    var referrals = [
+      { id: "demo-ref-1", name: "Maple Grove Holdings", dealStage: "New", servicePackage: "GBrands", appointmentStatus: null, referredDate: "2026-12-06", lastContactDate: null, nextFollowUpDate: null, paymentVerificationStatus: "No Payment Verified", commissionStatus: null, commissionPaidDate: null, commissionAmount: null, ratePercent: null, rateBasis: null, dealValue: null },
+      { id: "demo-ref-2", name: "Bluebird Storage Group", dealStage: "Consultation", servicePackage: "GBrandsLite", appointmentStatus: "Booked", referredDate: "2026-11-18", lastContactDate: "2026-12-08", nextFollowUpDate: "2026-12-12", paymentVerificationStatus: "No Payment Verified", commissionStatus: null, commissionPaidDate: null, commissionAmount: null, ratePercent: null, rateBasis: null, dealValue: null },
+      { id: "demo-ref-3", name: "Harbor Lane Capital", dealStage: "N/A", servicePackage: "GBrands", appointmentStatus: null, referredDate: "2026-10-02", lastContactDate: "2026-12-03", nextFollowUpDate: null, paymentVerificationStatus: "Paid - Verified", commissionStatus: "Paid", commissionPaidDate: "2026-12-03", commissionAmount: 400, ratePercent: 10, rateBasis: "setter", dealValue: 4000 },
+      { id: "demo-ref-4", name: "Summit Trail Ventures", dealStage: "N/A", servicePackage: "GBrands", appointmentStatus: null, referredDate: "2026-09-12", lastContactDate: "2026-11-20", nextFollowUpDate: null, paymentVerificationStatus: "Paid - Verified", commissionStatus: "Paid", commissionPaidDate: "2026-11-20", commissionAmount: 400, ratePercent: 20, rateBasis: "full_cycle", dealValue: 2000 },
+      { id: "demo-ref-5", name: "Summit Trail Ventures", dealStage: "N/A", servicePackage: "GBrands", appointmentStatus: null, referredDate: "2026-09-12", lastContactDate: "2026-12-01", nextFollowUpDate: null, paymentVerificationStatus: "Paid - Verified", commissionStatus: "Verified - Payable", commissionPaidDate: null, commissionAmount: 600, ratePercent: 20, rateBasis: "full_cycle", dealValue: 3000 },
+      { id: "demo-ref-6", name: "Cedar Point Partners", dealStage: "Launched", servicePackage: "GBrands", appointmentStatus: null, referredDate: "2026-08-20", lastContactDate: "2026-12-09", nextFollowUpDate: null, paymentVerificationStatus: "Paid - Verified", commissionStatus: "Paid", commissionPaidDate: "2026-12-09", commissionAmount: 1000, ratePercent: 20, rateBasis: "full_cycle", dealValue: 5000 }
+    ];
+    return {
+      me: { email: "dana@example.com", displayName: "Dana Demo", role: "affiliate" },
+      journey: journey,
+      referralsBody: { profileLinked: true, referrals: referrals,
+        totals: { totalReferrals: 6, earnedVerified: 2400, paidToDate: 1800, pendingCount: 2 } },
+      assets: { links: { booking: "https://example.com/book/dana-demo", referral: "https://example.com/r/dana-demo" },
+        materials: [
+          { category: "Guide", title: "Affiliate Handbook (demo edition)", description: "A fictional sample of the handbook real affiliates receive.", url: "https://example.com/handbook" },
+          { category: "Proof", title: "Sample brand launch", description: "An invented example of a launched client brand.", url: "https://example.com/proof/sample-brand" }
+        ] },
+      links: { booking: "https://example.com/book/dana-demo", referral: "https://example.com/r/dana-demo",
+        proof: [ { category: "Proof", title: "Sample brand launch", description: "An invented example of a launched client brand.", url: "https://example.com/proof/sample-brand" } ] },
+      profile: { profileLinked: true, email: "dana@example.com",
+        editable: { displayName: "Dana Demo", phone: "(555) 0142", preferredContactMethod: "Email", market: "Greater Demo Area" },
+        terms: { setterPercent: 10, fullCyclePercent: 20, overridePercent: 5, productsApproved: ["GBrands"], agreementStatus: "Signed", agreementDate: "2026-10-01", taxForm: "W-9", taxFormStatus: "Filed", affiliateStatus: "Active", memberSince: "2026-10-01", currentPhase: "Outreach", upline: "HaydenWorks" },
+        payout: { type: "Bank transfer", descriptor: "Bank account ending 0142", verified: true }, pendingPayoutChanges: [] },
+      downline: { isLead: true, downline: [ { displayName: "Sam Sample", currentPhase: "Toolkit", totalReferrals: 3,
+        countsByStage: { "New": 1, "Consultation": 1, "Launched": 1 }, overrideEarnings: 125, overridePendingCount: 1 } ] },
+      notifications: [
+        { id: "demo-n1", type: "commission_event", title: "Commission verified", body: "Your $600.00 commission on Summit Trail Ventures is verified and payable.", state: "unread", createdAt: "2026-12-09" },
+        { id: "demo-n2", type: "milestone", title: "Milestone reached", body: "You started 10 conversations. Next up: your first booking set.", state: "unread", createdAt: "2026-12-07" },
+        { id: "demo-n3", type: "system_update", title: "Welcome to the demo", body: "Everything in this demo is fictional. Explore freely; nothing is saved.", state: "read", createdAt: "2026-12-05" }
+      ],
+      helpdeskBalance: { balance: { totalAvailable: 12, totalHeld: 1, overdraftOutstanding: 0, expiredPending: 0,
+          buckets: { purchased: { available: 10, held: 1 }, subscription: { available: 2, held: 0 } } },
+        prices: { packs: [ { credits: 1, priceCents: 3000 }, { credits: 5, priceCents: 15000 }, { credits: 10, priceCents: 28500 }, { credits: 25, priceCents: 67500 } ],
+          subscription: { creditsPerMonth: 4, priceCents: 11900 } } },
+      helpdeskSessions: [ { id: "demo1234abcd", state: "completed", emergency: false } ],
+      helpdeskHistory: [
+        { explanation: "Purchased pack · 10 credits", credits: 10, effectiveAt: "2026-11-15" },
+        { explanation: "Help Desk session", credits: -1, effectiveAt: "2026-12-02" }
+      ],
+      conciergeGuide: { screens: [
+        { screen: "My Journey", what: "Your milestones and achievements." },
+        { screen: "My Referrals", what: "Your referrals, their pipeline stages, and your commissions." },
+        { screen: "Constellation", what: "Your referrals as a constellation, colored by pipeline state." },
+        { screen: "Help Desk", what: "Your call credits and sessions." },
+        { screen: "My Profile", what: "Your details, terms, and payout method." }
+      ] },
+      conciergeSessions: [ { outcome: "answered", messages: [ { message: "How do I share my referral link?" } ],
+        resolution: { resolutionText: "Your referral link lives under My Links. Anyone who books through it credits the referral to you." } } ]
+    };
+  }
+  function demoApiGet(path) {
+    var ok = function (body) { return { ok: true, status: 200, body: body }; };
+    if (path === "/api/journey") return ok(DEMO.journey);
+    if (path.indexOf("/api/notifications") === 0) {
+      var type = "all", view = "active";
+      var q = path.split("?")[1] || "";
+      q.split("&").forEach(function (kv) { var kvp = kv.split("="); if (kvp[0] === "type") type = decodeURIComponent(kvp[1] || "all"); if (kvp[0] === "view") view = decodeURIComponent(kvp[1] || "active"); });
+      var items = DEMO.notifications.filter(function (n) {
+        if (view === "archived") { if (n.state !== "archived") return false; }
+        else if (n.state === "archived" || n.state === "ignored") { return false; }
+        return type === "all" || n.type === type;
+      });
+      return ok({ notifications: items, unreadCount: DEMO.notifications.filter(function (n) { return n.state === "unread"; }).length });
+    }
+    if (path === "/api/assets") return ok(DEMO.assets);
+    if (path === "/api/referrals") return ok(DEMO.referralsBody);
+    if (path.indexOf("/api/referrals/") === 0) {
+      var rid = decodeURIComponent(path.slice("/api/referrals/".length));
+      var hit = null;
+      DEMO.referralsBody.referrals.forEach(function (r) { if (r.id === rid) hit = r; });
+      return hit ? ok({ referral: hit }) : { ok: false, status: 404, body: {} };
+    }
+    if (path === "/api/links") return ok(DEMO.links);
+    if (path === "/api/profile") return ok(DEMO.profile);
+    if (path === "/api/downline") return ok(DEMO.downline);
+    if (path === "/api/helpdesk/balance") return ok(DEMO.helpdeskBalance);
+    if (path === "/api/helpdesk/sessions") return ok({ sessions: DEMO.helpdeskSessions });
+    if (path === "/api/helpdesk/history") return ok({ history: DEMO.helpdeskHistory });
+    if (path === "/api/concierge/guide") return ok(DEMO.conciergeGuide);
+    if (path === "/api/concierge/sessions") return ok({ sessions: DEMO.conciergeSessions });
+    return { ok: false, status: 404, body: {} };
+  }
+  function demoApiSend(method, path, body) {
+    if (path.indexOf("/api/notifications/") === 0 && path.slice(-6) === "/state") {
+      var nid = decodeURIComponent(path.slice("/api/notifications/".length, -6));
+      DEMO.notifications.forEach(function (n) { if (n.id === nid) n.state = (body && body.state) || n.state; });
+      return Promise.resolve({ ok: true, status: 200, body: { updated: 1 } });
+    }
+    if (path === "/api/notifications/read-all") {
+      var changed = 0;
+      DEMO.notifications.forEach(function (n) { if (n.state === "unread") { n.state = "read"; changed++; } });
+      return Promise.resolve({ ok: true, status: 200, body: { updated: changed } });
+    }
+    if (method === "PATCH" && path === "/api/profile") {
+      Object.keys(body || {}).forEach(function (k) { DEMO.profile.editable[k] = body[k]; });
+      return Promise.resolve({ ok: true, status: 200, body: DEMO.profile });
+    }
+    demoNotice();
+    return Promise.resolve({ ok: false, status: 0, body: { error: "demo_mode" } });
+  }
+  function enterDemo() {
+    demoMode = true;
+    DEMO = buildDemoData();
+    currentMe = DEMO.me;
+    ownJourney = null;
+    ownReferrals = null;
+    document.body.classList.add("demo-on");
+    document.getElementById("demo-banner").classList.remove("hidden");
+    document.getElementById("admin-section").classList.add("hidden");
+    document.getElementById("admin-rows").innerHTML = "";
+    show("screen-home");
+    loadDashboard();
+  }
+  function exitDemo() {
+    demoMode = false;
+    DEMO = null;
+    currentMe = null;
+    ownJourney = null;
+    ownReferrals = null;
+    constellationAnchors = {};
+    constellationById = {};
+    document.body.classList.remove("demo-on");
+    document.getElementById("demo-banner").classList.add("hidden");
+    document.getElementById("demo-toast").classList.add("hidden");
+    setMsg("login-msg", "");
+    show("screen-login");
+  }
+
   // --- My Referrals ---
   var ownReferrals = null;
   var REF_STAGES = ["New", "Discovery", "Consultation", "Follow Up", "Awaiting Payment", "Paid/Active", "Launched", "Under Management", "Lost", "N/A"];
@@ -1174,10 +1378,12 @@
   }
   function anchorStoreKey() { return "constellationAnchors:" + ((currentMe && currentMe.email) || ""); }
   function loadAnchors() {
+    if (demoMode) { constellationAnchors = {}; return; }
     try { constellationAnchors = JSON.parse(localStorage.getItem(anchorStoreKey()) || "{}"); }
     catch (e) { constellationAnchors = {}; }
   }
   function saveAnchors() {
+    if (demoMode) { return; }
     try { localStorage.setItem(anchorStoreKey(), JSON.stringify(constellationAnchors)); } catch (e) { /* private mode */ }
   }
   function buildConstellation(referrals, allowEngage) {
@@ -2099,7 +2305,7 @@
   });
   document.getElementById("back-login-1").addEventListener("click", function (e) { e.preventDefault(); show("screen-login"); });
   document.getElementById("back-login-2").addEventListener("click", function (e) { e.preventDefault(); show("screen-login"); });
-  document.getElementById("signout").addEventListener("click", function () { currentSession = null; currentMe = null; ownJourney = null; ownReferrals = null; avPortal = null; document.getElementById("cg-float").classList.add("hidden"); document.getElementById("admin-section").classList.add("hidden"); document.getElementById("admin-rows").innerHTML = ""; ["hd-booking", "hd-rel-booking", "hd-when", "cg-text", "pf-newemail", "pf-pay-desc", "ao-session", "ao-text", "ao-data", "ao-email", "ao-bal-email"].forEach(function (id) { var n = document.getElementById(id); if (n) { n.value = ""; } }); ["hd-msg", "hd-rel-msg", "cg-msg", "pf-msg", "pf-pay-msg", "pf-email-msg", "nt-msg", "ref-msg"].forEach(function (id) { setMsg(id, ""); }); clearSession(); show("screen-login"); });
+  document.getElementById("signout").addEventListener("click", function () { if (demoMode) { exitDemo(); return; } currentSession = null; currentMe = null; ownJourney = null; ownReferrals = null; avPortal = null; document.getElementById("cg-float").classList.add("hidden"); document.getElementById("admin-section").classList.add("hidden"); document.getElementById("admin-rows").innerHTML = ""; ["hd-booking", "hd-rel-booking", "hd-when", "cg-text", "pf-newemail", "pf-pay-desc", "ao-session", "ao-text", "ao-data", "ao-email", "ao-bal-email"].forEach(function (id) { var n = document.getElementById(id); if (n) { n.value = ""; } }); ["hd-msg", "hd-rel-msg", "cg-msg", "pf-msg", "pf-pay-msg", "pf-email-msg", "nt-msg", "ref-msg"].forEach(function (id) { setMsg(id, ""); }); clearSession(); show("screen-login"); });
   document.getElementById("journey-back").addEventListener("click", function () { show("screen-home"); });
   document.getElementById("assets-back").addEventListener("click", function () { show("screen-home"); });
   document.getElementById("av-back").addEventListener("click", function () { show("screen-home"); });
@@ -2142,6 +2348,8 @@
       if (res.ok) {
         setMsg("pf-pay-msg", "Request recorded. The team verifies it, and it takes effect on the next payout cycle.", "ok");
         openProfile();
+      } else if (demoMode) {
+        setMsg("pf-pay-msg", DEMO_NOTICE, "err");
       } else if (res.body && res.body.error === "masked_descriptor_required") {
         setMsg("pf-pay-msg", "That looks like full account details. Use a masked descriptor only, for example: Bank account ending 1234.", "err");
       } else {
@@ -2154,7 +2362,7 @@
     if (!newEmail || newEmail.indexOf("@") === -1) { setMsg("pf-email-msg", "Enter the new email address.", "err"); return; }
     setMsg("pf-email-msg", "Recording your request...");
     apiSend("POST", "/api/profile/email-change", { newEmail: newEmail }).then(function (res) {
-      if (!res.ok) { setMsg("pf-email-msg", "That request did not go through. Try again.", "err"); return; }
+      if (!res.ok) { setMsg("pf-email-msg", demoMode ? DEMO_NOTICE : "That request did not go through. Try again.", "err"); return; }
       fetch(SUPABASE_URL + "/auth/v1/user", {
         method: "PUT",
         headers: { "apikey": PUBLISHABLE_KEY, "Authorization": "Bearer " + currentSession.access_token, "Content-Type": "application/json" },
@@ -2171,7 +2379,9 @@
     }).catch(function () { setMsg("pf-email-msg", "That request did not go through. Try again.", "err"); });
   });
   document.getElementById("cg-float").addEventListener("click", function () { if (currentSession) { openConcierge(); } });
-  document.getElementById("back-float").addEventListener("click", function () { if (currentSession) { show("screen-home"); } });
+  document.getElementById("back-float").addEventListener("click", function () { if (currentSession || demoMode) { show("screen-home"); } });
+  document.getElementById("login-demo").addEventListener("click", function () { enterDemo(); });
+  document.getElementById("demo-exit").addEventListener("click", function () { exitDemo(); });
   document.getElementById("st-btn").addEventListener("click", function () { togglePanel("st-panel"); });
   document.getElementById("st-close").addEventListener("click", closeAppPanels);
   document.getElementById("rp-btn").addEventListener("click", openReport);
@@ -2213,6 +2423,7 @@
       if (res.ok) { setMsg("hd-msg", "Credits held for booking " + bookingId + ".", "ok"); openHelpDesk(); }
       else {
         var e = (res.body && res.body.error) || "";
+        if (demoMode) { setMsg("hd-msg", DEMO_NOTICE, "err"); return; }
         setMsg("hd-msg", e === "insufficient_credits" || e === "bucket_insufficient"
           ? "Not enough credits in that bucket for this session kind."
           : "That hold did not go through: " + (e || "try again") + ".", "err");
@@ -2228,7 +2439,7 @@
       reason: document.getElementById("hd-rel-reason").value
     }).then(function (res) {
       if (res.ok) { setMsg("hd-rel-msg", "Hold released for booking " + bookingId + ".", "ok"); openHelpDesk(); }
-      else { setMsg("hd-rel-msg", "That release did not go through: " + ((res.body && res.body.error) || "try again") + ".", "err"); }
+      else { setMsg("hd-rel-msg", demoMode ? DEMO_NOTICE : "That release did not go through: " + ((res.body && res.body.error) || "try again") + ".", "err"); }
     }).catch(function () { setMsg("hd-rel-msg", "That release did not go through. Try again.", "err"); });
   });
   document.getElementById("cg-send").addEventListener("click", function () {
@@ -2248,7 +2459,7 @@
         document.getElementById("cg-text").value = "";
         loadConciergeSessions();
       } else {
-        setMsg("cg-msg", "That message did not send: " + ((res.body && res.body.error) || "try again") + ".", "err");
+        setMsg("cg-msg", demoMode ? DEMO_NOTICE : "That message did not send: " + ((res.body && res.body.error) || "try again") + ".", "err");
       }
     }).catch(function () { setMsg("cg-msg", "That message did not send. Try again.", "err"); });
   });
