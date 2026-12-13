@@ -714,6 +714,17 @@
     <button class="ghost" id="ao-back" type="button" style="margin-top:14px">Back to Home</button>
   </section>
 
+  <!-- Connections: Canonical UI Standard 11 (DEC-0195). Every
+       potential connection with its honest state: Connected,
+       Available (a working route into its real setup), or Coming
+       soon with the reason. No dead connect buttons. -->
+  <section id="screen-connections" class="card hidden">
+    <strong>Connections</strong>
+    <p class="note">Everything this hub can connect to, and the state of each connection for your account.</p>
+    <div id="cn-list"><p class="note">Loading your connections...</p></div>
+    <button class="ghost" id="cn-back" type="button" style="margin-top:14px">Back to Home</button>
+  </section>
+
   <!-- Admin: full affiliate roster with the three onboarding states -->
   <section id="screen-roster" class="card hidden">
     <strong>Affiliate roster</strong>
@@ -1571,13 +1582,14 @@
     ["My Team", "downline"],
     ["Notifications", "notifications"],
     ["Help Desk", "helpdesk"],
-    ["Concierge", "concierge"]
+    ["Concierge", "concierge"],
+    ["Connections", "connections"]
   ];
   function show(id) {
     closeAppPanels();
     ["screen-login", "screen-create", "screen-setpw", "screen-home", "screen-journey",
      "screen-assets", "screen-adminview", "screen-insights", "screen-demo",
-     "screen-referrals", "screen-constellation", "screen-links", "screen-profile", "screen-downline",
+     "screen-referrals", "screen-constellation", "screen-links", "screen-profile", "screen-downline", "screen-connections",
      "screen-notifications", "screen-helpdesk", "screen-concierge", "screen-adminops", "screen-roster"].forEach(function (s) {
       document.getElementById(s).classList.toggle("hidden", s !== id);
     });
@@ -1912,7 +1924,7 @@
       homeUnread = dunread;
       renderHomeGlance();
       renderDashboard(document.getElementById("dash-main"), DEMO.journey,
-        { journey: true, assets: true, referrals: true, constellation: true, links: true, profile: true, downline: true, notifications: true, helpdesk: true, concierge: true },
+        { journey: true, assets: true, referrals: true, constellation: true, links: true, profile: true, downline: true, notifications: true, helpdesk: true, concierge: true, connections: true },
         function (feature) { navFeature(feature); });
       return;
     }
@@ -2031,6 +2043,7 @@
     else if (feature === "notifications") { openNotifications(); }
     else if (feature === "helpdesk") { openHelpDesk(); }
     else if (feature === "concierge") { openConcierge(); }
+    else if (feature === "connections") { openConnections(); }
   }
   // --- Demo (Canonical UI Standard 7) ---
   // A signed-out demo of the real interface on entirely fictional
@@ -2800,6 +2813,95 @@
   ];
   var NOTIF_TYPE_LABELS = {};
   NOTIF_TYPES.forEach(function (x) { NOTIF_TYPE_LABELS[x[0]] = x[1]; });
+  function openConnections() {
+    show("screen-connections");
+    renderConnections();
+  }
+  function cnCard(parent, group) {
+    var h = el("h3", "sect", group);
+    h.style.marginTop = "16px";
+    parent.appendChild(h);
+  }
+  function cnRow(parent, name, state, stateLabel, detail, actionLabel, actionFn) {
+    var box = el("div", "asset");
+    var head = el("div", null, "");
+    head.style.display = "flex";
+    head.style.justifyContent = "space-between";
+    head.style.alignItems = "center";
+    head.style.gap = "10px";
+    head.appendChild(el("div", "a-title", name));
+    head.appendChild(el("span", "tag" + (state === "connected" ? " live" : ""), stateLabel));
+    box.appendChild(head);
+    if (detail) box.appendChild(el("div", "a-desc", detail));
+    if (actionLabel && actionFn) {
+      var actions = el("div", "a-actions");
+      var b = el("button", "ghost", actionLabel);
+      b.type = "button";
+      b.addEventListener("click", actionFn);
+      actions.appendChild(b);
+      box.appendChild(actions);
+    }
+    parent.appendChild(box);
+  }
+  function renderConnections() {
+    var list = document.getElementById("cn-list");
+    list.innerHTML = "";
+    var email = (currentMe && currentMe.email) || (demoMode ? "dana@example.com" : "");
+    cnCard(list, "Account");
+    cnRow(list, "HaydenWorks sign-in", "connected", "Connected",
+      email ? "Signed in as " + email + "." : "Signed in.", null, null);
+    var feedRow = el("div", null, "");
+    list.appendChild(feedRow);
+    cnCard(list, "Money");
+    var payRow = el("div", null, "");
+    list.appendChild(payRow);
+    cnRow(list, "Direct-deposit payouts", "soon", "Coming soon",
+      "Payouts are recorded by the HaydenWorks team today. Automatic direct deposit is not switched on yet, so there is nothing to connect here yet.", null, null);
+    cnCard(list, "Tools");
+    cnRow(list, "Help Desk booking", "connected", "Connected",
+      "Book and manage your Help Desk sessions inside this hub.", "Open Help Desk", function () { openHelpDesk(); });
+    cnRow(list, "Concierge", "connected", "Connected",
+      "Your affiliate concierge runs inside this hub.", "Open Concierge", function () { openConcierge(); });
+    // Live states: HWFeed on/off and the payout state come from the
+    // account itself; anything that fails to load says so plainly.
+    var feedState = function (text, label) {
+      feedRow.innerHTML = "";
+      cnRow(feedRow, "HWFeed", label === "Connected" ? "connected" : "available", label, text,
+        label === "Connected" ? null : "Open in My Profile", label === "Connected" ? null : function () { openProfile(); });
+    };
+    var payState = function (profile) {
+      payRow.innerHTML = "";
+      var p = profile && profile.payout;
+      if (p && p.descriptor) {
+        cnRow(payRow, "Payout details", "connected", "Connected",
+          "On file: " + p.descriptor + (p.verified ? " (verified)" : "") + ".", "Review in My Profile", function () { openProfile(); });
+      } else if (profile) {
+        cnRow(payRow, "Payout details", "available", "Available",
+          "No payout method on file yet. Add a masked descriptor in My Profile so payouts can reach you.", "Add in My Profile", function () { openProfile(); });
+      } else {
+        cnRow(payRow, "Payout details", "available", "Available",
+          "Your payout state could not load right now. It lives in My Profile.", "Open My Profile", function () { openProfile(); });
+      }
+    };
+    if (demoMode) {
+      feedState("The demo does not carry a feed; HWFeed appears when you sign in with a real account.", "Available");
+      payState(DEMO.profile);
+      return;
+    }
+    feedState("Checking your HWFeed state...", "Available");
+    if (currentSession) {
+      ohqGet("/api/hwfeed").then(function (res) {
+        if (!res.ok) { feedState("Your HWFeed state could not load right now.", "Available"); return; }
+        var on = !(res.body.state && res.body.state.feedEnabled === false);
+        feedState(on ? "On for your account in every HaydenWorks app." : "Off for your account. Turn it back on in My Profile, under HWFeed.", on ? "Connected" : "Available");
+      }).catch(function () { feedState("Your HWFeed state could not load right now.", "Available"); });
+    }
+    if (homeProfile) { payState(homeProfile); }
+    else {
+      apiGet("/api/profile").then(function (res) { payState(res.ok ? res.body : null); })
+        .catch(function () { payState(null); });
+    }
+  }
   function openNotifications() {
     show("screen-notifications");
     var sel = document.getElementById("nt-type");
