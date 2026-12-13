@@ -64,6 +64,20 @@
   button.pending { animation: btnPulse 1.2s ease-in-out infinite; }
   @media (prefers-reduced-motion: reduce) { button.pending { animation: none; } }
   .num, .kv .k, td, .hd-meta { font-variant-numeric: tabular-nums; }
+  @keyframes hdStepIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  #hd-flow .hd-step { animation: hdStepIn .22s ease-out; }
+  @keyframes hdFlash { 0% { background: rgba(67, 209, 124, .16); } 100% { background: transparent; } }
+  .hd-flash { animation: hdFlash 1.6s ease-out; border-radius: var(--radius-tile); }
+  @media (prefers-reduced-motion: reduce) { #hd-flow .hd-step, .hd-flash { animation: none; } }
+  .verdict { font-size: 19px; font-weight: 600; line-height: 1.4; margin: 4px 0 12px; }
+  .attn-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; width: 100%; background: #14213c; border: 1px solid #2a3d63; border-radius: var(--radius-tile); padding: 10px 14px; margin-bottom: 8px; color: #eef2f7; text-align: left; cursor: pointer; font-size: 14.5px; }
+  .attn-row .a-go { color: #7db1ff; font-size: 13px; white-space: nowrap; }
+  .metrics { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--space-4); margin-bottom: 12px; }
+  @media (max-width: 700px) { .metrics { grid-template-columns: 1fr 1fr; } }
+  .tiles-nav.as-list { display: block; }
+  .tiles-nav.as-list .tile-nav { margin-bottom: 8px; padding: 10px 14px; display: flex; justify-content: space-between; align-items: center; }
+  .tiles-nav.as-list .tile-nav .tn-name { font-size: 14.5px; }
+  .tiles-nav.as-list .tile-nav .tag { margin-top: 0; }
   .tile .lbl { font-size: 12px; color: #9fb0c3; margin-top: 2px; }
   .lb { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid #1b2947; }
   .lb:last-child { border-bottom: 0; }
@@ -293,6 +307,7 @@
   <section id="screen-home" class="card hidden">
     <p class="greet" id="dash-greet">Welcome</p>
     <p class="note" id="dash-sub" style="margin-top:0">Loading your portal...</p>
+    <div id="dash-glance"></div>
     <div id="dash-main"></div>
     <div id="admin-section" class="hidden">
       <h3 style="margin:20px 0 4px;font-size:16px">Admin</h3>
@@ -515,12 +530,13 @@
     <h3 class="sect">Your credits</h3>
     <p class="msg" id="hd-msg"></p>
     <div class="tiles" id="hd-tiles"></div>
+    <p class="note" id="hd-fresh" style="margin-top:6px"></p>
     <div id="hd-buckets"></div>
     <h3 class="sect">Session costs and packs</h3>
     <div id="hd-prices"></div>
-    <p class="hd-rules" id="hd-rules">How credits work: 1 credit books a standard call of up to 30 minutes; 2 credits book an extended call of up to 60 minutes. Your credits are held when you book and used when the call happens. Cancel or reschedule free up to 4 business hours before your session; inside that window, or if you do not show, the held credits are used. Purchased and granted credits expire 12 months after they are added. If a session is about a verified HaydenWorks defect, it is on us: the credits come back in full.</p>
     <h3 class="sect">History</h3>
     <div id="hd-history"></div>
+    <p class="note">If a session was about a verified HaydenWorks defect, it is on us: the credits come back in full.</p>
     <h3 class="sect">Concierge sessions</h3>
     <div id="hd-sessions"></div>
     <button class="ghost" id="hd-back" type="button" style="margin-top:14px">Back to Home</button>
@@ -973,7 +989,7 @@
       badge.appendChild(el("div", "ach-date", "Earned " + fmtDate(latest.deliveredDate)));
       container.appendChild(badge);
     }
-    var tiles = el("div", "tiles-nav");
+    var tiles = el("div", "tiles-nav as-list");
     tiles.style.marginTop = "12px";
     DESTINATIONS.forEach(function (d) {
       var on = features && features[d[1]];
@@ -989,6 +1005,82 @@
     });
     container.appendChild(tiles);
   }
+  var homeReferrals = null;
+  var homeProfile = null;
+  var homeUnread = 0;
+  function homeAttentionItems() {
+    var items = [];
+    var p = homeProfile;
+    if (p && p.profileLinked) {
+      var t = p.terms || {};
+      if (t.agreementStatus && t.agreementStatus !== "Signed" && t.agreementStatus !== "Countersigned") {
+        items.push({ label: "Your affiliate agreement is not signed yet", feature: "profile", go: "Open profile" });
+      }
+      var pay = p.payout || {};
+      if (!pay.descriptor && !(p.pendingPayoutChanges || []).length) {
+        items.push({ label: "Add your payout details so commissions can reach you", feature: "profile", go: "Open profile" });
+      }
+    }
+    if (homeUnread > 0) {
+      items.push({ label: homeUnread + " unread notification" + (homeUnread === 1 ? "" : "s"), feature: "notifications", go: "Read" });
+    }
+    var refs = homeReferrals && homeReferrals.referrals;
+    if (refs) {
+      var cutoff = Date.now() - 14 * 86400000;
+      var quiet = refs.filter(function (r) {
+        if (["New", "Discovery"].indexOf(r.dealStage) < 0) return false;
+        var d = r.lastContactDate || r.referredDate;
+        return d && new Date(d + "T12:00:00").getTime() < cutoff;
+      });
+      if (quiet.length) {
+        items.push({ label: quiet.length + " referral" + (quiet.length === 1 ? " has" : "s have") + " gone quiet, worth a personal nudge", feature: "referrals", go: "View" });
+      }
+    }
+    return items;
+  }
+  function renderHomeGlance() {
+    var box = document.getElementById("dash-glance");
+    if (!box) return;
+    box.innerHTML = "";
+    var items = homeAttentionItems();
+    var totals = homeReferrals && homeReferrals.totals;
+    var motion = 0;
+    if (homeReferrals && homeReferrals.referrals) {
+      motion = homeReferrals.referrals.filter(function (r) {
+        return ["New", "Discovery", "Consultation", "Follow Up", "Awaiting Payment"].indexOf(r.dealStage) >= 0;
+      }).length;
+    }
+    var parts = [];
+    if (totals) {
+      if (totals.earnedVerified > 0) parts.push(money(totals.earnedVerified) + " earned and ready");
+      if (totals.paidToDate > 0) parts.push(money(totals.paidToDate) + " paid to you so far");
+      if (motion) parts.push(motion + " referral" + (motion === 1 ? "" : "s") + " in motion");
+    }
+    var v = el("div", "verdict");
+    v.textContent = (parts.length || items.length)
+      ? (parts.length ? parts.join(" · ") + ". " : "") + (items.length ? items.length + (items.length === 1 ? " thing needs" : " things need") + " you below." : "Nothing needs you right now.")
+      : "Your hub at a glance.";
+    box.appendChild(v);
+    items.forEach(function (it) {
+      var b = el("button", "attn-row");
+      b.type = "button";
+      b.appendChild(el("span", null, it.label));
+      b.appendChild(el("span", "a-go", it.go));
+      (function (feature) { b.addEventListener("click", function () { navFeature(feature); }); })(it.feature);
+      box.appendChild(b);
+    });
+    if (totals) {
+      var m = el("div", "metrics");
+      [[money(totals.earnedVerified), "Earned, ready to pay out"], [money(totals.paidToDate), "Paid to date"],
+       [String(totals.pendingCount || 0), "Referrals pending verification"], [String(motion), "Referrals in motion"]].forEach(function (x) {
+        var tile = el("div", "tile");
+        tile.appendChild(el("div", "num", x[0]));
+        tile.appendChild(el("div", "lbl", x[1]));
+        m.appendChild(tile);
+      });
+      box.appendChild(m);
+    }
+  }
   function loadDashboard() {
     if (demoMode) {
       var dname = (currentMe && (currentMe.displayName || currentMe.email)) || "";
@@ -997,6 +1089,10 @@
       document.getElementById("dash-sub").textContent = "Your portal: journey, assets, referrals, and earnings in one place." +
         (dunread ? " " + dunread + " unread notification" + (dunread === 1 ? "" : "s") + "." : "");
       ownJourney = DEMO.journey;
+      homeReferrals = DEMO.referralsBody;
+      homeProfile = DEMO.profile;
+      homeUnread = dunread;
+      renderHomeGlance();
       renderDashboard(document.getElementById("dash-main"), DEMO.journey,
         { journey: true, assets: true, referrals: true, constellation: true, links: true, profile: true, downline: true, notifications: true, helpdesk: true, concierge: true },
         function (feature) { navFeature(feature); });
@@ -1015,11 +1111,19 @@
     });
     apiGet("/api/notifications?tenant=all&type=all&view=active").then(function (res) {
       if (res.ok && res.body.unreadCount) {
+        homeUnread = res.body.unreadCount;
+        renderHomeGlance();
         document.getElementById("dash-sub").textContent =
           "Your portal: journey, assets, referrals, and earnings in one place. " +
           res.body.unreadCount + " unread notification" + (res.body.unreadCount === 1 ? "" : "s") + ".";
       }
     }).catch(function () { /* badge is best effort */ });
+    apiGet("/api/referrals").then(function (res) {
+      if (res.ok) { homeReferrals = res.body; ownReferrals = res.body.referrals || ownReferrals; renderHomeGlance(); }
+    }).catch(function () { /* glance degrades honestly without it */ });
+    apiGet("/api/profile").then(function (res) {
+      if (res.ok) { homeProfile = res.body; renderHomeGlance(); }
+    }).catch(function () { /* glance degrades honestly without it */ });
   }
   function openJourney() {
     show("screen-journey");
@@ -1876,6 +1980,17 @@
     }
     loadNotifications();
   }
+  function refreshHomeUnread() {
+    apiGet("/api/notifications?tenant=all&type=all&view=active").then(function (res) {
+      if (res.ok) {
+        homeUnread = res.body.unreadCount || 0;
+        renderHomeGlance();
+        document.getElementById("dash-sub").textContent = homeUnread
+          ? "Your portal: journey, assets, referrals, and earnings in one place. " + homeUnread + " unread notification" + (homeUnread === 1 ? "" : "s") + "."
+          : "Your portal: journey, assets, referrals, and earnings in one place.";
+      }
+    }).catch(function () { /* best effort */ });
+  }
   function loadNotifications() {
     var list = document.getElementById("nt-list");
     list.innerHTML = "<p class='note'>Loading notifications...</p>";
@@ -1888,6 +2003,8 @@
         return;
       }
       setMsg("nt-msg", res.body.unreadCount ? res.body.unreadCount + " unread." : "");
+      homeUnread = res.body.unreadCount || 0;
+      renderHomeGlance();
       list.innerHTML = "";
       (res.body.notifications || []).forEach(function (n) {
         var box = el("div", "notif" + (n.state === "unread" ? " unread" : ""));
@@ -1941,6 +2058,10 @@
   var hdFlow = null;
   var hdCancelArmedId = null;
   var hdCancelPendingId = null;
+  var hdBalanceAsOf = null;
+  var hdPendingHold = 0;
+  var hdPendingRelease = 0;
+  var hdFlashNext = false;
   var hdActMessage = "";
   function escHtml(s) {
     return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
@@ -2011,6 +2132,7 @@
   function renderHdNext() {
     var box = document.getElementById("hd-next");
     if (!box) return;
+    if (hdFlashNext) { box.classList.remove("hd-flash"); void box.offsetWidth; box.classList.add("hd-flash"); hdFlashNext = false; }
     var msg = hdActMessage ? '<p class="hd-flow-msg">' + escHtml(hdActMessage) + "</p>" : "";
     if (hdBookingsState === "failure") { box.innerHTML = msg + '<p class="note">Your booked sessions could not be loaded right now.</p>'; return; }
     if (!Array.isArray(hdBookings)) { box.innerHTML = msg + '<p class="note">Loading your sessions.</p>'; return; }
@@ -2025,7 +2147,7 @@
         confirmHtml = '<div class="hd-cancel-confirm"><p>' +
           (late
             ? "This session starts in under 4 business hours, so cancelling now uses the " + b.credits + " credit" + (b.credits === 1 ? "" : "s") + " held for it."
-            : "Cancel this session? The " + b.credits + " credit" + (b.credits === 1 ? "" : "s") + " held for it go back to your balance.") +
+            : "Cancel this session? You are inside the free cancel window (up to 4 business hours before the session), so the " + b.credits + " credit" + (b.credits === 1 ? "" : "s") + " held for it go back to your balance.") +
           '</p><div class="hd-actions"><button class="primary" type="button" style="width:auto;margin-top:0" data-hd-cancel-yes="' + escHtml(b.bookingId) + '"' + (hdCancelPendingId === b.bookingId ? " disabled" : "") + ">" + (hdCancelPendingId === b.bookingId ? "Cancelling..." : "Yes, cancel it") + "</button>" +
           '<button class="ghost" type="button" data-hd-cancel-no="1">Keep it</button></div></div>';
       }
@@ -2063,7 +2185,7 @@
     }).join("");
     return '<div class="hd-shortfall"><p>This session holds ' + cost + " credit" + (cost === 1 ? "" : "s") + " and you have " + have +
       ". Add credits and you can pick your time right here.</p>" + rows +
-      '<p class="note">To add credits today, tell us which pack you want and we will record your purchase and confirm by email. The Concierge button in the corner is the fastest way to tell us.</p></div>';
+      '<p class="note">Purchased and granted credits expire 12 months after they are added. To add credits today, tell us which pack you want and we will record your purchase and confirm by email. The Concierge button in the corner is the fastest way to tell us.</p></div>';
   }
   function hdStep2Html(flow) {
     var cost = hdKindCost(flow.kind);
@@ -2071,7 +2193,7 @@
     if (flow.mode === "reschedule") {
       balLine = '<p class="hd-balance-line">Your ' + cost + " held credit" + (cost === 1 ? "" : "s") + " carry across to the new time.</p>";
     } else if (hdBalance && hdBalance.totalAvailable != null) {
-      balLine = '<p class="hd-balance-line">You have ' + hdBalance.totalAvailable + " credit" + (hdBalance.totalAvailable === 1 ? "" : "s") + "; this session holds " + cost + ".</p>";
+      balLine = '<p class="hd-balance-line">You have ' + hdBalance.totalAvailable + " credit" + (hdBalance.totalAvailable === 1 ? "" : "s") + "; this session holds " + cost + (hdBalanceAsOf ? " · balance as of " + hdTimeLabel(hdBalanceAsOf) : "") + ".</p>";
     } else {
       balLine = '<p class="hd-balance-line">Loading your balance.</p>';
     }
@@ -2106,8 +2228,8 @@
   function hdStep3Html(flow) {
     var cost = hdKindCost(flow.kind);
     var summary = flow.mode === "reschedule"
-      ? "Move your " + hdKindLabel(flow.kind) + " to " + hdWhenLabel(flow.slot) + ". The " + cost + " credit" + (cost === 1 ? "" : "s") + " already held carry across."
-      : hdKindLabel(flow.kind) + " on " + hdWhenLabel(flow.slot) + ". " + cost + " credit" + (cost === 1 ? "" : "s") + " held when you confirm.";
+      ? "Move your " + hdKindLabel(flow.kind) + " to " + hdWhenLabel(flow.slot) + ". The " + cost + " credit" + (cost === 1 ? "" : "s") + " already held carry across. Rescheduling is free up to 4 business hours before the session; inside that window, the held credits are used."
+      : hdKindLabel(flow.kind) + " on " + hdWhenLabel(flow.slot) + ". " + cost + " credit" + (cost === 1 ? "" : "s") + " held when you confirm, and used when the call happens.";
     return '<div class="hd-step"><h3>Step 3: Confirm</h3><p class="hd-summary">' + escHtml(summary) + "</p>" +
       (flow.message ? '<p class="hd-flow-msg">' + escHtml(flow.message) + "</p>" : "") +
       '<div class="hd-flow-actions"><button class="primary" type="button" data-hd-confirm="1"' + (flow.pending || flow.finishing ? " disabled" : "") + ">" +
@@ -2125,6 +2247,7 @@
       if (!res.ok) { setMsg("hd-msg", "Help Desk could not load right now.", "err"); return; }
       setMsg("hd-msg", "");
       hdBalance = res.body.balance || {};
+      hdBalanceAsOf = new Date();
       hdPrices = res.body.prices || {};
       renderHdCredits();
       // A balance that lands while the flow stands on step 2 or
@@ -2133,17 +2256,29 @@
       if (hdFlow && hdFlow.step >= 2) renderHdFlow();
     }).catch(function () { setMsg("hd-msg", "Help Desk could not load right now.", "err"); });
   }
+  function hdTimeLabel(d) {
+    return d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+  }
   function renderHdCredits() {
     var b = hdBalance || {};
     var tiles = document.getElementById("hd-tiles");
     tiles.innerHTML = "";
-    [[b.totalAvailable || 0, "Credits available"], [b.totalHeld || 0, "Credits on hold"],
+    var shownAvailable = Math.max(0, (b.totalAvailable || 0) - hdPendingHold + hdPendingRelease);
+    var shownHeld = Math.max(0, (b.totalHeld || 0) + hdPendingHold - hdPendingRelease);
+    [[shownAvailable, "Credits available"], [shownHeld, "Credits on hold"],
      [b.overdraftOutstanding || 0, "Overdraft outstanding"], [b.expiredPending || 0, "Expired, pending record"]].forEach(function (x) {
       var tile = el("div", "tile");
       tile.appendChild(el("div", "num", String(x[0])));
       tile.appendChild(el("div", "lbl", x[1]));
       tiles.appendChild(tile);
     });
+    var fresh = document.getElementById("hd-fresh");
+    if (fresh) {
+      var line = hdBalanceAsOf ? "Balance as of " + hdTimeLabel(hdBalanceAsOf) : "";
+      if (hdPendingHold) line += (line ? " · " : "") + "A hold is being placed.";
+      if (hdPendingRelease) line += (line ? " · " : "") + "A release is being recorded.";
+      fresh.textContent = line;
+    }
     var buckets = document.getElementById("hd-buckets");
     buckets.innerHTML = "";
     var labels = { premium: "Premium", purchased: "Purchased", subscription: "Subscription", grant: "Grant" };
@@ -2211,6 +2346,7 @@
     if (!flow.idemKey) flow.idemKey = newIdemKey();
     flow.pending = true;
     flow.message = "";
+    if (flow.mode !== "reschedule") { hdPendingHold = hdKindCost(flow.kind); renderHdCredits(); }
     renderHdFlow();
     var isMove = flow.mode === "reschedule";
     var path = isMove
@@ -2221,6 +2357,7 @@
       : { sessionKind: flow.kind, startTime: flow.slot, intake: flow.intake };
     apiSend("POST", path, payload, flow.idemKey).then(function (res) {
       flow.pending = false;
+      hdPendingHold = 0;
       if (res.ok) {
         var cost = hdKindCost(flow.kind);
         hdActMessage = isMove
@@ -2230,6 +2367,7 @@
         // finishing state until the refreshed bookings and balance
         // land, so a success never reads as a vanished form.
         flow.finishing = true;
+        hdFlashNext = true;
         renderHdFlow();
         renderHdNext();
         Promise.all([loadHdBookings(), loadHdBalance()]).then(function () {
@@ -2240,19 +2378,26 @@
       } else {
         flow.message = hdPlainError(res.status, res.body);
         renderHdFlow();
+        renderHdCredits();
       }
     }).catch(function () {
       flow.pending = false;
+      hdPendingHold = 0;
       flow.message = "That booking did not go through. Nothing was held. Try again.";
       renderHdFlow();
+      renderHdCredits();
     });
   }
   function cancelHdBooking(bookingId) {
     if (hdCancelPendingId) return;
     hdCancelPendingId = bookingId;
+    (hdBookings || []).forEach(function (b) { if (b.bookingId === bookingId) hdPendingRelease = b.credits || 0; });
+    renderHdCredits();
     renderHdNext();
     apiSend("POST", "/api/helpdesk/bookings/" + encodeURIComponent(bookingId) + "/cancel", {}).then(function (res) {
       hdCancelPendingId = null;
+      hdPendingRelease = 0;
+      hdFlashNext = true;
       if (res.ok) {
         hdActMessage = res.body && res.body.outcome === "cancelled_late"
           ? "Cancelled. The " + res.body.creditsUsed + " credit" + (res.body.creditsUsed === 1 ? "" : "s") + " held for it were used, per the late-cancel rule."
@@ -2266,8 +2411,11 @@
       }
     }).catch(function () {
       hdCancelPendingId = null;
+      hdPendingRelease = 0;
+      hdFlashNext = false;
       hdActMessage = "That cancel did not go through. Nothing changed. Try again.";
       renderHdNext();
+      renderHdCredits();
     });
   }
   function startHdReschedule(bookingId) {
