@@ -29,6 +29,18 @@
     --font-greeting: 20px; --font-bignum: 26px;
     --fab-pad: 9px 14px; --fab-radius: 999px; --cluster-gap: 8px;
     --icon-md: 16px; --icon-badge: 20px;
+    /* Motion + focus tokens (GUI plan P3, RES-0001 A5/A6/A7): one
+       easing, three durations, one focus ring, suite-wide. */
+    --ease-out: cubic-bezier(0.2, 0, 0, 1);
+    --dur-micro: 120ms; --dur-step: 220ms; --dur-expand: 300ms;
+    --focus-ring: 0 0 0 2px #0b1220, 0 0 0 4px #7db1ff;
+  }
+  button, .tile-nav, .attn-row, .hd-kind, .hd-slot { transition: background-color var(--dur-micro) var(--ease-out), border-color var(--dur-micro) var(--ease-out), opacity var(--dur-micro) var(--ease-out); }
+  :focus-visible { outline: none; box-shadow: var(--focus-ring); border-radius: 6px; }
+  @keyframes screenIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+  section.card:not(.hidden) { animation: screenIn var(--dur-step) var(--ease-out); }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
   }
   * { box-sizing: border-box; }
   body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; margin: 0; background: #0b1220; color: #eef2f7; }
@@ -66,7 +78,7 @@
   .num, .kv .k, td, .hd-meta { font-variant-numeric: tabular-nums; }
   .stale-dim { opacity: .55; transition: opacity .2s ease; }
   @keyframes hdStepIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
-  #hd-flow .hd-step { animation: hdStepIn .22s ease-out; }
+  #hd-flow .hd-step { animation: hdStepIn var(--dur-step) var(--ease-out); }
   @keyframes hdFlash { 0% { background: rgba(67, 209, 124, .16); } 100% { background: transparent; } }
   .hd-flash { animation: hdFlash 1.6s ease-out; border-radius: var(--radius-tile); }
   @media (prefers-reduced-motion: reduce) { #hd-flow .hd-step, .hd-flash { animation: none; } }
