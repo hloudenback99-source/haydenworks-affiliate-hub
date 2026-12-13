@@ -317,6 +317,16 @@
   html[data-theme="light"] .banner { color: #96690a; border-color: #d9a441; }
   html[data-theme="light"] .tabs button { color: #44597a; border-color: #bfcfe0; }
   html[data-theme="light"] .hd-shortfall { border-color: rgba(217,164,41,.55); background: rgba(242,181,68,.10); }
+  /* Journey accent ink on light grounds: the per-world accent is a
+     pastel tuned for dark; color-mix pulls it toward the ink color
+     so world names, current-state labels, and earned category
+     labels hold contrast while keeping their hue. */
+  html[data-theme="light"] .jname, html[data-theme="light"] .jworld.current .jstate,
+  html[data-theme="light"] .ach-badge.earned .ach-phase { color: color-mix(in srgb, var(--acc) 52%, #16233a); }
+  html[data-theme="light"] .ach-date { color: #96690a; }
+  html[data-theme="light"] .jmedal { border-color: color-mix(in srgb, var(--acc) 70%, #16233a); }
+  html[data-theme="light"] .jmedal svg { fill: color-mix(in srgb, var(--acc) 62%, #16233a); }
+  html[data-theme="light"] .jworld.done .jmedal svg { fill: #ffffff; }
   .theme-tabs { display: flex; gap: 8px; margin: 10px 0 4px; }
   .theme-tabs button { flex: 1; }
 </style>
@@ -583,6 +593,14 @@
       <button type="button" data-theme-choice="dark">Dark</button>
       <button type="button" data-theme-choice="system">System</button>
     </div>
+    <h3 class="sect">HWFeed</h3>
+    <div id="pf-feed">
+      <p class="note">Loading your HWFeed settings...</p>
+    </div>
+    <h3 class="sect">Your achievements</h3>
+    <div id="pf-achievements">
+      <p class="note">Loading your achievements...</p>
+    </div>
     <button class="ghost" id="pf-back" type="button" style="margin-top:14px">Back to Home</button>
   </section>
 
@@ -723,6 +741,7 @@
 <div id="demo-banner" class="hidden"><span class="demo-pill">DEMO</span><span class="demo-text">You are viewing a demo. Everything here is fictional and nothing is saved.</span><button id="demo-exit" type="button">Exit demo</button></div>
 <div id="demo-toast" class="hidden"></div>
 <button id="cg-float" class="hidden" type="button" aria-label="Open the Concierge"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-8.5 8.5 8.5 8.5 0 0 1-3.8-.9L3 21l1.9-5.7a8.5 8.5 0 1 1 16.1-3.8z"/></svg><span>Concierge</span></button>
+<div id="hwfeed-root"></div>
 <div id="app-cluster">
   <button id="st-btn" type="button"><span id="st-dot"></span><span>App status</span></button>
   <button id="rp-btn" type="button" aria-label="Report a bug or suggestion"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="13" r="5.5"/><path d="M12 7.5V4M8.5 8.5 5.8 5.8M15.5 8.5l2.7-2.7M6.5 13H3M21 13h-3.5M8 17.5 5.5 20M16 17.5 18.5 20"/></svg><span>Report</span></button>
@@ -747,6 +766,574 @@
   <button class="primary" id="rp-send" type="button">Send report</button>
   <p class="msg" id="rp-msg"></p>
 </section>
+<script>
+/* HWFeed shared component, vendored verbatim from opportunityhq-next shared/hw-feed.js (SHA 98d3e96a). Do not edit here; consume upstream releases. */
+/* HW Feed — the shared HaydenWorks collective feed component.
+   One dependency-free JavaScript file (DOM, no build step).
+   Every HW webapp that carries HWFeed mounts THIS component
+   against the ONE collective feed (Hayden's architecture ruling,
+   2026-12-11; spec HWFEED-SPEC-v1, Hub DEC-0188): one event
+   store, one publish path, one read endpoint, one component.
+   Apps contribute placement only; no app generates, copies, or
+   curates its own feed.
+
+   The contract mirrors the HW Orb library's: the shell owns
+   session, transport, and writes; the component receives data
+   through callbacks and emits intent through callbacks; it holds
+   no keys and talks to no network itself.
+
+     HWFeed.create(rootEl, {
+       loadFeed(params) -> Promise<{ items, unseenCount, state }>,
+         // params: { mine: boolean, lanes: string[] } — the
+         // mounter's lens for the read endpoint. Called once with
+         // the default lens, then again with the remembered lens
+         // when the stored filter prefs are non-default.
+       saveState(patch) -> Promise,
+         // the per-user state write (last_seen_at, filter_prefs,
+         // collapsed, feed_enabled) behind POST /api/hwfeed/state.
+       dismissItem(id) -> Promise,   // optional; personal items
+         // render their Dismiss action only when this is wired.
+       onNavigate(deepLink),         // optional; personal and
+         // public items render View only when this is wired.
+       labels: { ... },              // optional copy overrides.
+     }) -> { destroy(), refresh(), isEnabled() }
+
+   Presentation (spec, Presentation + Filtering):
+   - Desktop: a floating widget card on the left (margin from the
+     viewport edges, rounded card chrome, shadow, bounded height,
+     internal scroll). It never joins the page layout and never
+     pushes content aside. Collapsed it is a small floating pill
+     (feed mark plus the new-item count, shown only when there
+     are unseen items) in the same corner. The collapsed state is
+     remembered per user (through saveState).
+   - Mobile (viewport <= 480px): a full-height side panel sliding
+     in from the left edge. No pill: an arrow tab pokes out from
+     the left edge; tapping it expands the panel, and the arrow
+     rides the panel's outer edge pointing inward to collapse it.
+     A fresh mobile load starts collapsed; an explicit expand is
+     the user's choice for that session and is not persisted.
+   - Items: headline, subject label, relative time, lane tag.
+     Personal items (visibility 'personal') carry an "Only you"
+     badge and their small actions (View, Dismiss). The public
+     stream and the viewer's personal items interleave by time;
+     the server scopes personal items to their owner, so nothing
+     here can render another user's personal item.
+   - Filtering: ONE dropdown control with multi-select inside
+     (All public news / My news / the four lanes, combinable —
+     the union). The controls are collapsible and collapsed by
+     default; the toggle carries a quiet dot when a non-default
+     lens is active. The lens is remembered per user.
+   - Ignore Feed: a quiet action in the feed's own controls. On
+     confirm it writes feed_enabled false through saveState and
+     the component removes itself entirely; the only way back is
+     the Settings toggle in an app. When the stored state says
+     feed_enabled is false, create() renders nothing and the
+     handle's isEnabled() answers false.
+   - Sizing follows the Standard 9 shared tokens; the register
+     is the corporate business theme (the HWOrb business palette);
+     motion is calm (no springs) and reduced-motion is respected.
+
+   Loading: a plain script tag sets window.HWFeed; in Node the
+   same guard fills module.exports under CommonJS, and the repo's
+   suites evaluate the file in a vm context and read the global.
+   No module system beyond that guard. */
+(function (root, factory) {
+  var api = factory();
+  if (typeof module !== 'undefined' && module && module.exports) module.exports = api;
+  if (root) root.HWFeed = api;
+})(typeof window !== 'undefined' ? window : (typeof globalThis !== 'undefined' ? globalThis : this), function () {
+  'use strict';
+
+  var LANES = Object.freeze(['ClientHub', 'Affiliate', 'Engine', 'HW']);
+  var LANE_LABELS = Object.freeze({
+    ClientHub: 'Client Hub', Affiliate: 'Affiliate', Engine: 'Engine', HW: 'HaydenWorks',
+  });
+  /* Lane colors from the HWOrb business palette: staged slate,
+     approved green, replied violet, contacted gold. */
+  var LANE_COLORS = Object.freeze({
+    ClientHub: '#6fa8bf', Affiliate: '#5da87c', Engine: '#9a86c4', HW: '#bfa26e',
+  });
+  var TYPE_LABELS = Object.freeze({
+    milestone: 'Milestone', brand_launched: 'Brand launched', client_joined: 'New client',
+    app_update: 'App update', partner_win: 'Partner win', engine_finish: 'Engine finish',
+  });
+
+  var DEFAULTS = Object.freeze({
+    MOBILE_MAX_PX: 480,
+    EMPTY_TEXT: 'Nothing new yet. Finished HaydenWorks activity will appear here.',
+    TITLE: 'HWFeed',
+  });
+
+  var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+  /* Honest item age: relative while fresh, a plain date once it
+     settles into history. */
+  function relTime(iso, nowMs) {
+    var t = Date.parse(iso || '');
+    if (!t) return '';
+    var diff = nowMs - t;
+    if (diff < 60 * 1000) return 'just now';
+    if (diff < 60 * 60 * 1000) return Math.floor(diff / 60000) + 'm ago';
+    if (diff < 24 * 60 * 60 * 1000) return Math.floor(diff / 3600000) + 'h ago';
+    if (diff < 7 * 24 * 60 * 60 * 1000) return Math.floor(diff / 86400000) + 'd ago';
+    var d = new Date(t);
+    return MONTHS[d.getMonth()] + ' ' + d.getDate() + ', ' + d.getFullYear();
+  }
+
+  var CSS = [
+    '.hwf-root{position:fixed;left:16px;bottom:76px;z-index:48;pointer-events:none;',
+    'font-family:Inter,ui-sans-serif,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#f4f7fd}',
+    '.hwf-root *{box-sizing:border-box}',
+    '.hwf-pill{pointer-events:auto;display:flex;align-items:center;gap:8px;cursor:pointer;',
+    'background:rgba(16,24,39,.95);border:1px solid rgba(120,160,190,.22);border-radius:999px;',
+    'padding:9px 14px;box-shadow:0 14px 34px rgba(0,0,0,.45);color:#f4f7fd;font-size:13px;font-weight:650}',
+    '.hwf-pill-mark{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;',
+    'border-radius:999px;background:#7fb3c8;color:#0a1420;font-size:11px;font-weight:800;letter-spacing:.4px}',
+    '.hwf-badge{display:none;min-width:20px;text-align:center;padding:1px 6px;border-radius:999px;',
+    'background:#7fb3c8;color:#0a1420;font-size:11px;font-weight:800}',
+    '.hwf-badge.hwf-show{display:inline-block}',
+    '.hwf-arrow{display:none}',
+    '.hwf-card{pointer-events:auto;display:flex;flex-direction:column;width:min(340px,calc(100vw - 32px));',
+    'max-height:min(600px,calc(100dvh - 92px));background:rgba(16,24,39,.95);',
+    'border:1px solid rgba(120,160,190,.22);border-radius:14px;',
+    'box-shadow:0 30px 80px rgba(0,0,0,.5),0 4px 18px rgba(0,0,0,.35);padding:18px}',
+    '.hwf-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}',
+    '.hwf-title{font-size:15px;font-weight:700;letter-spacing:.2px}',
+    '.hwf-collapse{flex:none;width:32px;height:32px;border-radius:10px;border:1px solid rgba(120,160,190,.22);',
+    'background:rgba(22,35,58,.55);color:#f4f7fd;font-size:16px;cursor:pointer;line-height:1}',
+    '.hwf-controls{position:relative;margin-bottom:10px}',
+    '.hwf-filter-toggle{display:flex;align-items:center;gap:7px;cursor:pointer;padding:8px 10px;',
+    'border-radius:10px;border:1px solid rgba(120,160,190,.22);background:rgba(22,35,58,.55);',
+    'color:#f4f7fd;font-size:13px;font-weight:600}',
+    '.hwf-dot{display:none;width:7px;height:7px;border-radius:999px;background:#7fb3c8}',
+    '.hwf-dot.hwf-show{display:inline-block}',
+    '.hwf-filter-panel{margin-top:8px;padding:10px;border:1px solid rgba(120,160,190,.22);',
+    'border-radius:10px;background:rgba(10,18,32,.6)}',
+    '.hwf-check{display:flex;align-items:center;gap:9px;padding:6px 2px;font-size:13px;cursor:pointer}',
+    '.hwf-check input{width:16px;height:16px;accent-color:#7fb3c8}',
+    '.hwf-filter-reset{margin-top:6px;padding:8px 10px;border:none;background:none;color:#aeb9c8;',
+    'font-size:13px;font-weight:600;cursor:pointer}',
+    '.hwf-list{overflow-y:auto;min-height:0;display:flex;flex-direction:column;gap:14px;padding-right:2px}',
+    '.hwf-empty{font-size:13px;color:#9db0c6;line-height:1.5;padding:6px 0}',
+    '.hwf-item{border:1px solid rgba(120,160,190,.22);border-radius:14px;padding:12px 14px;',
+    'background:rgba(22,35,58,.45)}',
+    '.hwf-item-top{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}',
+    '.hwf-lane{font-size:11px;font-weight:800;letter-spacing:.6px;text-transform:uppercase}',
+    '.hwf-subject{font-size:12px;color:#aeb9c8;font-weight:600}',
+    '.hwf-time{margin-left:auto;font-size:12px;color:#8494a7}',
+    '.hwf-headline{margin:6px 0 0;font-size:15px;font-weight:650;line-height:1.35}',
+    '.hwf-detail{margin:4px 0 0;font-size:13px;color:#9db0c6;line-height:1.45}',
+    '.hwf-actions{display:flex;align-items:center;gap:8px;margin-top:9px;flex-wrap:wrap}',
+    '.hwf-onlyyou{font-size:11px;font-weight:700;letter-spacing:.4px;color:#0a1420;background:#9a86c4;',
+    'border-radius:999px;padding:2px 8px}',
+    '.hwf-act{padding:8px 10px;border-radius:10px;border:1px solid rgba(120,160,190,.22);',
+    'background:rgba(22,35,58,.55);color:#f4f7fd;font-size:13px;font-weight:600;cursor:pointer}',
+    '.hwf-foot{margin-top:12px;display:flex;align-items:center;gap:8px}',
+    '.hwf-ignore{padding:8px 10px;border:none;background:none;color:#8494a7;font-size:13px;',
+    'font-weight:600;cursor:pointer}',
+    '.hwf-confirm-text{font-size:13px;color:#9db0c6;line-height:1.45}',
+    '@media (max-width:480px){',
+    '.hwf-root{left:0;bottom:auto;top:0}',
+    '.hwf-pill{display:none}',
+    '.hwf-arrow{display:flex;pointer-events:auto;position:fixed;left:0;top:50%;',
+    'transform:translateY(-50%);width:24px;height:64px;align-items:center;justify-content:center;',
+    'border:1px solid rgba(120,160,190,.22);border-left:none;border-radius:0 10px 10px 0;',
+    'background:rgba(16,24,39,.95);color:#aeb9c8;font-size:15px;cursor:pointer;',
+    'box-shadow:0 14px 34px rgba(0,0,0,.45);transition:left .25s ease}',
+    '.hwf-root.hwf-open .hwf-arrow{left:min(340px,86vw)}',
+    '.hwf-card{position:fixed;left:0;top:0;width:min(340px,86vw);height:100dvh;max-height:none;',
+    'border-radius:0 14px 14px 0;transform:translateX(-106%);transition:transform .25s ease}',
+    '.hwf-root.hwf-open .hwf-card{transform:translateX(0)}',
+    '}',
+    '@media (prefers-reduced-motion: reduce){',
+    '.hwf-card,.hwf-arrow{transition:none}',
+    '}',
+  ].join('\n');
+
+  var styleUsers = 0;
+  function acquireStyle(doc) {
+    styleUsers += 1;
+    if (doc.getElementById && doc.getElementById('hwfeed-style')) return;
+    var el = doc.createElement('style');
+    el.id = 'hwfeed-style';
+    el.textContent = CSS;
+    (doc.head || doc.documentElement).appendChild(el);
+  }
+  function releaseStyle(doc) {
+    styleUsers = Math.max(0, styleUsers - 1);
+    if (styleUsers > 0) return;
+    var el = doc.getElementById ? doc.getElementById('hwfeed-style') : null;
+    if (el && el.parentNode) el.parentNode.removeChild(el);
+  }
+
+  function create(rootEl, options) {
+    options = options || {};
+    var globalWin = typeof window !== 'undefined' ? window
+      : (typeof globalThis !== 'undefined' ? globalThis : null);
+    var win = options.window || globalWin;
+    var doc = options.document || (win && win.document) || null;
+    if (!rootEl || !doc || typeof options.loadFeed !== 'function') {
+      return { destroy: function () {}, refresh: function () {}, isEnabled: function () { return false; } };
+    }
+    var labels = Object.assign({}, DEFAULTS, options.labels || {});
+    var now = typeof options.now === 'function' ? options.now : function () { return Date.now(); };
+    var saveState = typeof options.saveState === 'function' ? options.saveState : function () { return Promise.resolve(); };
+    var dismissItem = typeof options.dismissItem === 'function' ? options.dismissItem : null;
+    var onNavigate = typeof options.onNavigate === 'function' ? options.onNavigate : null;
+
+    var destroyed = false;
+    var enabled = false;       // the stored feed_enabled verdict, once known
+    var loaded = false;        // a load has succeeded at least once
+    var open = false;
+    var filter = { mine: false, lanes: [] };
+    var items = [];
+    var unseenCount = 0;
+    var filtersOpen = false;
+    var ignoreConfirm = false;
+
+    var rootNode = doc.createElement('div');
+    rootNode.className = 'hwf-root';
+    acquireStyle(doc);
+
+    function isMobile() {
+      if (win && typeof win.matchMedia === 'function') {
+        try { return !!win.matchMedia('(max-width: ' + labels.MOBILE_MAX_PX + 'px)').matches; } catch (e) { /* fall through */ }
+      }
+      var w = win && typeof win.innerWidth === 'number' ? win.innerWidth : 1024;
+      return w <= labels.MOBILE_MAX_PX;
+    }
+
+    function isDefaultFilter() {
+      return !filter.mine && filter.lanes.length === 0;
+    }
+
+    function persist(patch) {
+      try {
+        var p = saveState(patch);
+        if (p && typeof p.catch === 'function') p.catch(function () {});
+      } catch (e) { /* state writes never break the host app */ }
+    }
+
+    function markSeen() {
+      if (!unseenCount) return;
+      unseenCount = 0;
+      if (pillBadge) renderBadge(pillBadge);
+      persist({ last_seen_at: 'now' });
+    }
+
+    function el(tag, cls, text) {
+      var node = doc.createElement(tag);
+      if (cls) node.className = cls;
+      if (text != null) node.textContent = text;
+      return node;
+    }
+
+    function renderBadge(badge) {
+      badge.textContent = unseenCount > 0 ? String(unseenCount) : '';
+      badge.className = 'hwf-badge' + (unseenCount > 0 ? ' hwf-show' : '');
+    }
+
+    function renderItems(list) {
+      list.textContent = '';
+      if (!items.length) {
+        list.appendChild(el('div', 'hwf-empty', labels.EMPTY_TEXT));
+        return;
+      }
+      items.forEach(function (item) {
+        var card = el('article', 'hwf-item');
+        var top = el('div', 'hwf-item-top');
+        var lane = el('span', 'hwf-lane', LANE_LABELS[item.lane] || item.lane || '');
+        lane.style.color = LANE_COLORS[item.lane] || '#8b98a8';
+        top.appendChild(lane);
+        if (item.subjectLabel) top.appendChild(el('span', 'hwf-subject', item.subjectLabel));
+        var time = el('span', 'hwf-time', relTime(item.createdAt, now()));
+        top.appendChild(time);
+        card.appendChild(top);
+        card.appendChild(el('p', 'hwf-headline', item.headline || ''));
+        if (item.detail) card.appendChild(el('p', 'hwf-detail', item.detail));
+        var personal = item.visibility === 'personal';
+        if (personal || (item.deepLink && onNavigate)) {
+          var actions = el('div', 'hwf-actions');
+          if (personal) actions.appendChild(el('span', 'hwf-onlyyou', 'Only you'));
+          if (item.deepLink && onNavigate) {
+            var view = el('button', 'hwf-act', 'View');
+            view.setAttribute('type', 'button');
+            view.addEventListener('click', function () { onNavigate(item.deepLink); });
+            actions.appendChild(view);
+          }
+          if (personal && dismissItem) {
+            var dismiss = el('button', 'hwf-act', 'Dismiss');
+            dismiss.setAttribute('type', 'button');
+            dismiss.addEventListener('click', function () {
+              items = items.filter(function (x) { return x.id !== item.id; });
+              renderItems(list);
+              try {
+                var p = dismissItem(item.id);
+                if (p && typeof p.catch === 'function') p.catch(function () { refresh(); });
+              } catch (e) { refresh(); }
+            });
+            actions.appendChild(dismiss);
+          }
+          card.appendChild(actions);
+        }
+        list.appendChild(card);
+      });
+    }
+
+    var pillBadge;
+    var filterDot;
+    var filterPanel;
+    var listEl;
+    var footEl;
+
+    function renderFoot() {
+      footEl.textContent = '';
+      if (!ignoreConfirm) {
+        var ignore = el('button', 'hwf-ignore', 'Ignore Feed');
+        ignore.setAttribute('type', 'button');
+        ignore.addEventListener('click', function () { ignoreConfirm = true; renderFoot(); });
+        footEl.appendChild(ignore);
+        return;
+      }
+      var wrap = el('div', null);
+      wrap.appendChild(el('div', 'hwf-confirm-text',
+        'Turn HWFeed off for your account in every HaydenWorks app? You can turn it back on in Settings.'));
+      var row = el('div', 'hwf-actions');
+      var off = el('button', 'hwf-act', 'Turn off');
+      off.setAttribute('type', 'button');
+      off.addEventListener('click', function () {
+        persist({ feed_enabled: false });
+        teardown();
+      });
+      var keep = el('button', 'hwf-act', 'Keep');
+      keep.setAttribute('type', 'button');
+      keep.addEventListener('click', function () { ignoreConfirm = false; renderFoot(); });
+      row.appendChild(off);
+      row.appendChild(keep);
+      wrap.appendChild(row);
+      footEl.appendChild(wrap);
+    }
+
+    function renderFilterPanel() {
+      filterPanel.textContent = '';
+      filterPanel.style.display = filtersOpen ? '' : 'none';
+      if (!filtersOpen) return;
+      var mineLabel = el('label', 'hwf-check');
+      var mineBox = doc.createElement('input');
+      mineBox.setAttribute('type', 'checkbox');
+      mineBox.type = 'checkbox';
+      mineBox.checked = !!filter.mine;
+      mineBox.addEventListener('change', function () {
+        filter = { mine: !!mineBox.checked, lanes: filter.lanes.slice() };
+        applyFilter();
+      });
+      mineLabel.appendChild(mineBox);
+      mineLabel.appendChild(el('span', null, 'My news'));
+      filterPanel.appendChild(mineLabel);
+      LANES.forEach(function (lane) {
+        var label = el('label', 'hwf-check');
+        var box = doc.createElement('input');
+        box.setAttribute('type', 'checkbox');
+        box.type = 'checkbox';
+        box.checked = filter.lanes.indexOf(lane) >= 0;
+        box.addEventListener('change', function () {
+          var lanes = filter.lanes.slice();
+          if (box.checked) { if (lanes.indexOf(lane) < 0) lanes.push(lane); }
+          else { lanes = lanes.filter(function (l) { return l !== lane; }); }
+          filter = { mine: filter.mine, lanes: lanes };
+          applyFilter();
+        });
+        label.appendChild(box);
+        label.appendChild(el('span', null, LANE_LABELS[lane]));
+        filterPanel.appendChild(label);
+      });
+      var reset = el('button', 'hwf-filter-reset', 'All public news');
+      reset.setAttribute('type', 'button');
+      reset.addEventListener('click', function () {
+        filter = { mine: false, lanes: [] };
+        renderFilterPanel();
+        applyFilter();
+      });
+      filterPanel.appendChild(reset);
+    }
+
+    function applyFilter() {
+      filterDot.className = 'hwf-dot' + (isDefaultFilter() ? '' : ' hwf-show');
+      persist({ filter_prefs: { mine: filter.mine, lanes: filter.lanes.slice() } });
+      refresh();
+    }
+
+    function setOpen(next, opts) {
+      opts = opts || {};
+      open = !!next;
+      rootNode.className = 'hwf-root' + (open ? ' hwf-open' : '');
+      renderChrome();
+      if (open) markSeen();
+      if (!opts.skipPersist && !isMobile()) {
+        persist({ collapsed: !open });
+      }
+    }
+
+    var pillEl;
+    var cardEl;
+    function renderChrome() {
+      if (!pillEl) return;
+      if (isMobile()) {
+        pillEl.style.display = 'none';
+        cardEl.style.display = '';
+      } else {
+        pillEl.style.display = open ? 'none' : '';
+        cardEl.style.display = open ? '' : 'none';
+      }
+      renderBadge(pillBadge);
+    }
+
+    function buildChrome() {
+      rootNode.textContent = '';
+      pillEl = el('button', 'hwf-pill');
+      pillEl.setAttribute('type', 'button');
+      pillEl.setAttribute('aria-label', 'Open HWFeed');
+      pillEl.appendChild(el('span', 'hwf-pill-mark', 'HW'));
+      pillBadge = el('span', 'hwf-badge', '');
+      pillEl.appendChild(pillBadge);
+      pillEl.addEventListener('click', function () { setOpen(true); });
+      rootNode.appendChild(pillEl);
+
+      var arrow = el('button', 'hwf-arrow', '›');
+      arrow.setAttribute('type', 'button');
+      arrow.setAttribute('aria-label', 'Toggle HWFeed');
+      arrow.addEventListener('click', function () { setOpen(!open); });
+      rootNode.appendChild(arrow);
+
+      cardEl = el('section', 'hwf-card');
+      cardEl.setAttribute('aria-label', labels.TITLE);
+      var head = el('div', 'hwf-head');
+      head.appendChild(el('span', 'hwf-title', labels.TITLE));
+      var collapse = el('button', 'hwf-collapse', '–');
+      collapse.setAttribute('type', 'button');
+      collapse.setAttribute('aria-label', 'Collapse HWFeed');
+      collapse.addEventListener('click', function () { setOpen(false); });
+      head.appendChild(collapse);
+      cardEl.appendChild(head);
+
+      var controls = el('div', 'hwf-controls');
+      var toggle = el('button', 'hwf-filter-toggle');
+      toggle.setAttribute('type', 'button');
+      toggle.appendChild(el('span', null, 'Filter'));
+      filterDot = el('span', 'hwf-dot', '');
+      toggle.appendChild(filterDot);
+      toggle.addEventListener('click', function () {
+        filtersOpen = !filtersOpen;
+        renderFilterPanel();
+      });
+      controls.appendChild(toggle);
+      filterPanel = el('div', 'hwf-filter-panel');
+      controls.appendChild(filterPanel);
+      cardEl.appendChild(controls);
+
+      listEl = el('div', 'hwf-list');
+      cardEl.appendChild(listEl);
+
+      footEl = el('div', 'hwf-foot');
+      cardEl.appendChild(footEl);
+      rootNode.appendChild(cardEl);
+
+      renderFilterPanel();
+      renderFoot();
+      renderChrome();
+    }
+
+    function teardown() {
+      enabled = false;
+      if (rootNode.parentNode) rootNode.parentNode.removeChild(rootNode);
+    }
+
+    function applyPayload(payload, isFirst) {
+      if (!payload || typeof payload !== 'object') return false;
+      var st = payload.state || {};
+      if (st.feedEnabled === false) {
+        teardown();
+        return false;
+      }
+      enabled = true;
+      loaded = true;
+      unseenCount = typeof payload.unseenCount === 'number' ? payload.unseenCount : 0;
+      items = Array.isArray(payload.items) ? payload.items : [];
+      if (isFirst) {
+        var prefs = st.filterPrefs || {};
+        filter = {
+          mine: prefs.mine === true,
+          lanes: Array.isArray(prefs.lanes) ? prefs.lanes.filter(function (l) { return LANES.indexOf(l) >= 0; }) : [],
+        };
+        open = isMobile() ? false : st.collapsed !== true;
+        buildChrome();
+        rootNode.className = 'hwf-root' + (open ? ' hwf-open' : '');
+        renderChrome();
+        if (open) markSeen();
+        if (!isDefaultFilter()) {
+          // The remembered lens narrows the stream: load again
+          // with it (the first load carried the default lens).
+          refresh();
+          return true;
+        }
+      }
+      if (listEl) renderItems(listEl);
+      if (pillBadge) renderBadge(pillBadge);
+      if (filterDot) filterDot.className = 'hwf-dot' + (isDefaultFilter() ? '' : ' hwf-show');
+      if (open) markSeen();
+      return true;
+    }
+
+    function refresh() {
+      if (destroyed) return Promise.resolve();
+      var params = { mine: filter.mine, lanes: filter.lanes.slice() };
+      var p;
+      try { p = options.loadFeed(params); } catch (e) { return Promise.resolve(); }
+      return Promise.resolve(p).then(function (payload) {
+        if (destroyed) return;
+        applyPayload(payload, !loaded);
+      }).catch(function () { /* a failed load renders nothing new */ });
+    }
+
+    var onResize = function () { if (!destroyed && loaded) renderChrome(); };
+    if (win && typeof win.addEventListener === 'function') win.addEventListener('resize', onResize);
+
+    rootEl.appendChild(rootNode);
+    // First load: the default lens. The stored prefs in the
+    // payload restore the remembered lens (see applyPayload).
+    var firstParams = { mine: false, lanes: [] };
+    var first;
+    try { first = options.loadFeed(firstParams); } catch (e) { first = null; }
+    Promise.resolve(first).then(function (payload) {
+      if (destroyed) return;
+      applyPayload(payload, true);
+    }).catch(function () { /* fail quiet: no feed surface at all */ });
+
+    return {
+      destroy: function () {
+        if (destroyed) return;
+        destroyed = true;
+        if (win && typeof win.removeEventListener === 'function') win.removeEventListener('resize', onResize);
+        teardown();
+        releaseStyle(doc);
+      },
+      refresh: refresh,
+      isEnabled: function () { return enabled && !destroyed; },
+    };
+  }
+
+  return {
+    create: create,
+    relTime: relTime,
+    LANES: LANES,
+    LANE_LABELS: LANE_LABELS,
+    LANE_COLORS: LANE_COLORS,
+    TYPE_LABELS: TYPE_LABELS,
+    DEFAULTS: DEFAULTS,
+  };
+});
+
+</script>
 <script>
   var API = "https://fafowzslfscgtahqokpu.supabase.co/functions/v1/affiliate-hub";
   var SUPABASE_URL = "https://fafowzslfscgtahqokpu.supabase.co";
@@ -817,6 +1404,93 @@
       if (themeChoice() === "system") applyTheme("system");
     });
   }
+  // --- HWFeed mount (DEC-0188; contract in ohq-next/HWFEED-CONTRACT.md).
+  // The shared component is vendored verbatim below; this host owns
+  // only transport and placement. Mounted for signed-in sessions
+  // only, never in demo; unmounted on sign-out. When the stored
+  // state says the feed is off, the component renders nothing.
+  var feedHandle = null;
+  function mountFeed() {
+    if (demoMode || !currentSession || feedHandle || !window.HWFeed) return;
+    feedHandle = window.HWFeed.create(document.getElementById("hwfeed-root"), {
+      loadFeed: function (params) {
+        var q = [];
+        if (params && params.mine) q.push("mine=1");
+        if (params && params.lanes && params.lanes.length) q.push("lanes=" + encodeURIComponent(params.lanes.join(",")));
+        return ohqGet("/api/hwfeed" + (q.length ? "?" + q.join("&") : "")).then(function (res) {
+          if (!res.ok) throw new Error("hwfeed load failed");
+          return res.body;
+        });
+      },
+      saveState: function (patch) { return ohqSend("/api/hwfeed/state", patch); },
+      dismissItem: function (id) { return ohqSend("/api/hwfeed/dismiss", { id: id }); },
+      onNavigate: function (link) {
+        if (!link) return;
+        if (/^https?:\/\//.test(link)) { window.open(link, "_blank", "noopener"); }
+      }
+    });
+  }
+  function unmountFeed() {
+    if (feedHandle) { try { feedHandle.destroy(); } catch (e) {} feedHandle = null; }
+    document.getElementById("hwfeed-root").innerHTML = "";
+  }
+  // Settings block (My Profile): the feed on/off toggle and the
+  // permanent achievements record, per the contract's Settings rule.
+  function renderFeedSettings() {
+    var box = document.getElementById("pf-feed");
+    var ach = document.getElementById("pf-achievements");
+    if (demoMode) {
+      box.innerHTML = "";
+      box.appendChild(el("p", "note", "HWFeed appears when you sign in with a real account. The demo does not carry a feed."));
+      ach.innerHTML = "";
+      var earned = ((DEMO.journeyBody || {}).achievements || []).filter(function (a) { return a.earned; });
+      if (!earned.length) { ach.appendChild(el("p", "note", "No achievements yet.")); }
+      earned.forEach(function (a) {
+        var row = el("div", "kv");
+        row.appendChild(el("span", null, a.name));
+        row.appendChild(el("span", "k", a.deliveredDate || ""));
+        ach.appendChild(row);
+      });
+      return;
+    }
+    if (!currentSession) return;
+    box.innerHTML = "<p class='note'>Loading your HWFeed settings...</p>";
+    ach.innerHTML = "<p class='note'>Loading your achievements...</p>";
+    ohqGet("/api/hwfeed").then(function (res) {
+      box.innerHTML = "";
+      if (!res.ok) { box.appendChild(el("p", "note", "HWFeed settings could not load right now.")); return; }
+      var on = !(res.body.state && res.body.state.feedEnabled === false);
+      box.appendChild(el("p", "note", on
+        ? "HWFeed is on. It shows finished HaydenWorks news in every app, with your own items marked Only you."
+        : "HWFeed is off for your account in every HaydenWorks app."));
+      var btn = el("button", "ghost", on ? "Turn HWFeed off" : "Turn HWFeed on");
+      btn.type = "button";
+      btn.style.marginTop = "8px";
+      btn.addEventListener("click", function () {
+        btnBusy(btn, true, "Saving...");
+        ohqSend("/api/hwfeed/state", { feed_enabled: !on }).then(function () {
+          btnBusy(btn, false);
+          if (!on) { mountFeed(); }
+          else { unmountFeed(); }
+          renderFeedSettings();
+        }).catch(function () { btnBusy(btn, false); renderFeedSettings(); });
+      });
+      box.appendChild(btn);
+    }).catch(function () { box.innerHTML = "<p class='note'>HWFeed settings could not load right now.</p>"; });
+    ohqGet("/api/hwfeed/achievements").then(function (res) {
+      ach.innerHTML = "";
+      if (!res.ok || !res.body.items || !res.body.items.length) {
+        ach.appendChild(el("p", "note", "No achievements yet. Finished milestones and wins land here and stay here."));
+        return;
+      }
+      res.body.items.forEach(function (it) {
+        var row = el("div", "kv");
+        row.appendChild(el("span", null, it.headline || "Achievement"));
+        row.appendChild(el("span", "k", it.createdAt ? new Date(it.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : ""));
+        ach.appendChild(row);
+      });
+    }).catch(function () { ach.innerHTML = "<p class='note'>Your achievements could not load right now.</p>"; });
+  }
   var hubConfig = null;
   var ownJourney = null;
   function withTimeout(p) {
@@ -870,6 +1544,7 @@
           }
           show("screen-home");
           syncThemeFromProfile();
+          mountFeed();
           loadDashboard();
         }
         else if (res.status === 403) {
@@ -2065,6 +2740,7 @@
   function openProfile() {
     show("screen-profile");
     applyTheme(themeChoice());
+    renderFeedSettings();
     setMsg("pf-msg", "Loading your profile...");
     apiGet("/api/profile").then(function (res) {
       if (!res.ok) { setMsg("pf-msg", "Your profile could not load right now.", "err"); return; }
@@ -3067,7 +3743,7 @@
   });
   document.getElementById("back-login-1").addEventListener("click", function (e) { e.preventDefault(); show("screen-login"); });
   document.getElementById("back-login-2").addEventListener("click", function (e) { e.preventDefault(); show("screen-login"); });
-  document.getElementById("signout").addEventListener("click", function () { if (demoMode) { exitDemo(); return; } currentSession = null; currentMe = null; ownJourney = null; ownReferrals = null; avPortal = null; document.getElementById("cg-float").classList.add("hidden"); document.getElementById("admin-section").classList.add("hidden"); document.getElementById("admin-rows").innerHTML = ""; ["cg-text", "pf-newemail", "pf-pay-desc", "ao-session", "ao-text", "ao-data", "ao-email", "ao-bal-email"].forEach(function (id) { var n = document.getElementById(id); if (n) { n.value = ""; } }); ["hd-msg", "cg-msg", "pf-msg", "pf-pay-msg", "pf-email-msg", "nt-msg", "ref-msg"].forEach(function (id) { setMsg(id, ""); }); hdFlow = null; hdBalance = null; hdPrices = null; hdBookings = null; hdBookingsState = "idle"; hdActMessage = ""; hdCancelArmedId = null; clearSession(); show("screen-login"); });
+  document.getElementById("signout").addEventListener("click", function () { if (demoMode) { exitDemo(); return; } unmountFeed(); currentSession = null; currentMe = null; ownJourney = null; ownReferrals = null; avPortal = null; document.getElementById("cg-float").classList.add("hidden"); document.getElementById("admin-section").classList.add("hidden"); document.getElementById("admin-rows").innerHTML = ""; ["cg-text", "pf-newemail", "pf-pay-desc", "ao-session", "ao-text", "ao-data", "ao-email", "ao-bal-email"].forEach(function (id) { var n = document.getElementById(id); if (n) { n.value = ""; } }); ["hd-msg", "cg-msg", "pf-msg", "pf-pay-msg", "pf-email-msg", "nt-msg", "ref-msg"].forEach(function (id) { setMsg(id, ""); }); hdFlow = null; hdBalance = null; hdPrices = null; hdBookings = null; hdBookingsState = "idle"; hdActMessage = ""; hdCancelArmedId = null; clearSession(); show("screen-login"); });
   document.getElementById("journey-back").addEventListener("click", function () { show("screen-home"); });
   document.getElementById("assets-back").addEventListener("click", function () { show("screen-home"); });
   document.getElementById("av-back").addEventListener("click", function () { show("screen-home"); });
