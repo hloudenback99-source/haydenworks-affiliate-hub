@@ -327,6 +327,22 @@
   html[data-theme="light"] .jmedal { border-color: color-mix(in srgb, var(--acc) 70%, #16233a); }
   html[data-theme="light"] .jmedal svg { fill: color-mix(in srgb, var(--acc) 62%, #16233a); }
   html[data-theme="light"] .jworld.done .jmedal svg { fill: #ffffff; }
+  /* Standard 10 charts (GUI plan P7): plain bars from real series
+     only, every chart paired with its list. No animation on money
+     owed; bar growth is a 200ms ease-out on first render only. */
+  .bars { display: flex; align-items: flex-end; gap: 10px; height: 108px; margin: 10px 0 4px; }
+  .bar-col { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; gap: 4px; }
+  .bar-val { font-size: 11.5px; color: #9fb0c3; font-variant-numeric: tabular-nums; }
+  .bar-fill { width: 100%; max-width: 44px; background: #2f7cf6; border-radius: 6px 6px 0 0; min-height: 2px; }
+  .bar-lbl { font-size: 11.5px; color: #9fb0c3; }
+  html[data-theme="light"] .bar-val, html[data-theme="light"] .bar-lbl { color: #54687f; }
+  .brand-row { display: flex; align-items: center; gap: 10px; margin: 7px 0; font-size: 13.5px; }
+  .brand-name { width: 128px; flex: none; }
+  .brand-track { flex: 1; height: 12px; background: #22314d; border-radius: 6px; overflow: hidden; }
+  .brand-fill { height: 100%; background: #43d17c; border-radius: 6px; }
+  html[data-theme="light"] .brand-track { background: #dde5ef; }
+  .brand-amt { width: 86px; flex: none; text-align: right; font-variant-numeric: tabular-nums; }
+  .spark { display: inline-block; vertical-align: middle; margin-left: 8px; }
   .theme-tabs { display: flex; gap: 8px; margin: 10px 0 4px; }
   .theme-tabs button { flex: 1; }
 </style>
@@ -515,6 +531,7 @@
     <p class="note">Every client you referred, where they are in the pipeline, and your commission standing. Commission figures appear only after a payment is verified.</p>
     <div class="tiles" id="ref-tiles"></div>
     <p class="note" id="ref-fresh" style="margin-top:6px"></p>
+    <div id="ref-charts"></div>
     <div id="ref-detail"></div>
     <label for="ref-stage">Filter by stage</label>
     <select id="ref-stage"></select>
@@ -2346,6 +2363,70 @@
     }
   }
   var refLoadedAt = null;
+  function renderEarningsCharts(referrals) {
+    var box = document.getElementById("ref-charts");
+    box.innerHTML = "";
+    var paid = (referrals || []).filter(function (r) { return r.commissionPaidDate && typeof r.commissionAmount === "number" && r.commissionAmount > 0; });
+    // Monthly earnings, last six months including this one.
+    var months = [];
+    var now = new Date();
+    for (var i = 5; i >= 0; i--) {
+      var d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      months.push({ key: d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0"), label: d.toLocaleDateString("en-US", { month: "short" }), sum: 0 });
+    }
+    paid.forEach(function (r) {
+      var k = String(r.commissionPaidDate).slice(0, 7);
+      months.forEach(function (m) { if (m.key === k) m.sum += r.commissionAmount; });
+    });
+    var anyMonth = months.some(function (m) { return m.sum > 0; });
+    var h = el("h3", "sect", "Earnings by month");
+    h.style.marginTop = "16px";
+    box.appendChild(h);
+    if (!anyMonth) {
+      box.appendChild(el("p", "note", "No paid commissions in the last six months yet. When a commission lands, this chart fills in."));
+    } else {
+      var max = Math.max.apply(null, months.map(function (m) { return m.sum; }));
+      var bars = el("div", "bars");
+      months.forEach(function (m) {
+        var col = el("div", "bar-col");
+        col.appendChild(el("div", "bar-val", m.sum > 0 ? money(m.sum) : ""));
+        var fill = el("div", "bar-fill");
+        fill.style.height = Math.max(2, Math.round((m.sum / max) * 64)) + "px";
+        col.appendChild(fill);
+        col.appendChild(el("div", "bar-lbl", m.label));
+        bars.appendChild(col);
+      });
+      box.appendChild(bars);
+      months.forEach(function (m) {
+        var row = el("div", "kv");
+        row.appendChild(el("span", "k", m.label + " " + m.key.slice(0, 4)));
+        row.appendChild(el("span", null, money(m.sum)));
+        box.appendChild(row);
+      });
+    }
+    // Commission by brand (service package), all time.
+    var byBrand = {};
+    paid.forEach(function (r) { byBrand[r.servicePackage] = (byBrand[r.servicePackage] || 0) + r.commissionAmount; });
+    var brands = Object.keys(byBrand).sort(function (a, b) { return byBrand[b] - byBrand[a]; });
+    var h2 = el("h3", "sect", "Commission by brand");
+    box.appendChild(h2);
+    if (!brands.length) {
+      box.appendChild(el("p", "note", "No paid commissions yet."));
+    } else {
+      var bmax = Math.max.apply(null, brands.map(function (b) { return byBrand[b]; }));
+      brands.forEach(function (b) {
+        var row = el("div", "brand-row");
+        row.appendChild(el("span", "brand-name", b));
+        var track = el("div", "brand-track");
+        var fill = el("div", "brand-fill");
+        fill.style.width = Math.max(2, Math.round((byBrand[b] / bmax) * 100)) + "%";
+        track.appendChild(fill);
+        row.appendChild(track);
+        row.appendChild(el("span", "brand-amt", money(byBrand[b])));
+        box.appendChild(row);
+      });
+    }
+  }
   function openReferrals() {
     show("screen-referrals");
     var stale = refLoadedAt && (Date.now() - refLoadedAt > 5 * 60000) && ownReferrals;
@@ -2382,6 +2463,7 @@
         tile.appendChild(el("div", "lbl", x[1]));
         tiles.appendChild(tile);
       });
+      renderEarningsCharts(ownReferrals);
       renderReferralList();
     }).catch(function () { setMsg("ref-msg", "Your referrals could not load right now.", "err"); });
   }
@@ -3547,6 +3629,27 @@
       lines.appendChild(el("div", "a-desc", "Agreement: " + (r.agreementStatus || "Not recorded") + (r.agreementDate ? " · " + fmtDate(String(r.agreementDate).slice(0, 10)) : "")));
       lines.appendChild(el("div", "a-desc", "Registration: " + (r.registrationStatus || "Not recorded") + (r.taxForm ? " · " + r.taxForm + ": " + (r.taxFormStatus || "status not recorded") : "")));
       lines.appendChild(el("div", "a-desc", "Affiliate Hub: " + (r.hubSeat.onboarded ? "Onboarded (" + (r.hubSeat.status || "seat on record") + ")" : "No seat yet")));
+      if (Array.isArray(r.monthlyEarnings) && r.monthlyEarnings.some(function (n) { return n > 0; })) {
+        var total = r.monthlyEarnings.reduce(function (a, b) { return a + b; }, 0);
+        var earnLine = el("div", "a-desc", "Paid, last 6 months: " + money(total));
+        var mx = Math.max.apply(null, r.monthlyEarnings);
+        var pts = r.monthlyEarnings.map(function (n, i) {
+          return (4 + i * 16) + "," + (20 - Math.round((n / mx) * 16));
+        }).join(" ");
+        var svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+        svg.setAttribute("class", "spark");
+        svg.setAttribute("width", "88");
+        svg.setAttribute("height", "24");
+        svg.setAttribute("viewBox", "0 0 88 24");
+        var pl = document.createElementNS("http://www.w3.org/2000/svg", "polyline");
+        pl.setAttribute("points", pts);
+        pl.setAttribute("fill", "none");
+        pl.setAttribute("stroke", "#43d17c");
+        pl.setAttribute("stroke-width", "2");
+        svg.appendChild(pl);
+        earnLine.appendChild(svg);
+        lines.appendChild(earnLine);
+      }
       card.appendChild(lines);
       box.appendChild(card);
     });
