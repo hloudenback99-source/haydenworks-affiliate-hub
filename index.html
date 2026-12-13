@@ -6,6 +6,20 @@
 <title>HaydenWorks Affiliate Hub</title>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#0b1220">
+<script>
+// Standard 12 pre-paint: resolve the theme before first paint so
+// there is never a flash of the wrong theme. The device-local
+// mirror exists only for this paint rule; the profile value (read
+// from the HWFeed person state after sign-in) wins on every read.
+(function () {
+  var choice = "system";
+  try { choice = localStorage.getItem("affiliate-hub-theme-choice") || "system"; } catch (e) {}
+  var resolved = choice === "light" || choice === "dark" ? choice
+    : (window.matchMedia && matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
+  document.documentElement.dataset.theme = resolved;
+  document.documentElement.dataset.themeChoice = choice;
+})();
+</script>
 <style>
   :root { color-scheme: light dark;
     /* Canonical UI Standard 9 shared sizing tokens (v1, published
@@ -250,6 +264,61 @@
   .app-panel .panel-head { display: flex; justify-content: space-between; align-items: center; }
   .app-panel .panel-x { background: transparent; border: none; color: #9fb0c3; font-size: 16px; cursor: pointer; padding: 2px 6px; }
   #rp-btn svg { display: block; }
+  /* Canonical UI Standard 12 (DEC-0198): the light theme. Semantic
+     overrides per selector; state colors darkened to hold 4.5:1 on
+     light grounds; the constellation keeps its deliberate dark
+     stage (interim posture from the Standard 12 note). */
+  html[data-theme="light"] { color-scheme: light; --focus-ring: 0 0 0 2px #f2f5f9, 0 0 0 4px #1f66d1; }
+  html[data-theme="dark"] { color-scheme: dark; }
+  html[data-theme="light"] body { background: #f2f5f9; color: #16233a; }
+  html[data-theme="light"] .card { background: #ffffff; border-color: #d8e0ec; }
+  html[data-theme="light"] .sub, html[data-theme="light"] .note, html[data-theme="light"] label,
+  html[data-theme="light"] .kv .k, html[data-theme="light"] .lgnd, html[data-theme="light"] .tile .lbl,
+  html[data-theme="light"] .lb .who .lv, html[data-theme="light"] .hd-meta,
+  html[data-theme="light"] .hd-booking-main span, html[data-theme="light"] .hd-kind span,
+  html[data-theme="light"] .prog-card .next, html[data-theme="light"] .jexpect,
+  html[data-theme="light"] .jmile .jst, html[data-theme="light"] .jstate,
+  html[data-theme="light"] .jtrophy-sub, html[data-theme="light"] .ach-phase,
+  html[data-theme="light"] .ach-req, html[data-theme="light"] .asset .a-desc,
+  html[data-theme="light"] .notif .n-meta, html[data-theme="light"] .msg,
+  html[data-theme="light"] .app-panel .panel-x { color: #54687f; }
+  html[data-theme="light"] .tile, html[data-theme="light"] .tile-nav,
+  html[data-theme="light"] .prog-card, html[data-theme="light"] .hd-booking,
+  html[data-theme="light"] .hd-kind, html[data-theme="light"] .hd-slot,
+  html[data-theme="light"] .asset, html[data-theme="light"] .notif,
+  html[data-theme="light"] .ach-badge, html[data-theme="light"] .jcard,
+  html[data-theme="light"] .jtrophy { background: #f8fafd; border-color: #d8e0ec; }
+  html[data-theme="light"] .tile-nav, html[data-theme="light"] .hd-kind,
+  html[data-theme="light"] .hd-slot, html[data-theme="light"] .check { color: #16233a; }
+  html[data-theme="light"] input, html[data-theme="light"] select, html[data-theme="light"] textarea { background: #ffffff; border-color: #bfcfe0; color: #16233a; }
+  html[data-theme="light"] .ghost { color: #44597a; border-color: #bfcfe0; }
+  html[data-theme="light"] .row, html[data-theme="light"] .kv, html[data-theme="light"] .lb,
+  html[data-theme="light"] .hd-purchase-row, html[data-theme="light"] .hd-cancel-confirm { border-color: #e2e8f2; }
+  html[data-theme="light"] .linkbox { background: #eef2f7; border-color: #d8e0ec; color: #16233a; }
+  html[data-theme="light"] .bar, html[data-theme="light"] .ach-bar { background: #dde5ef; }
+  html[data-theme="light"] .rank { background: #dde5ef; color: #16233a; }
+  html[data-theme="light"] .rank.top { background: #f2b544; color: #0b1220; }
+  html[data-theme="light"] .jmedal { background: #ffffff; }
+  html[data-theme="light"] .jworld.locked .jcard { background: #eef2f7; border-color: #d8e0ec; }
+  html[data-theme="light"] .jworld.locked .jmedal svg { fill: #8496ad; }
+  html[data-theme="light"] .jdot { background: #b6c3d4; }
+  html[data-theme="light"] .ach-medal { background: #eef2f7; border-color: #bfcfe0; }
+  html[data-theme="light"] .ach-medal svg { fill: #8496ad; }
+  html[data-theme="light"] .hd-flow-msg { color: #96690a; }
+  html[data-theme="light"] .msg.ok { color: #1d7a44; }
+  html[data-theme="light"] .msg.err { color: #c0392f; }
+  html[data-theme="light"] .tag { color: #96690a; }
+  html[data-theme="light"] .tag.live { color: #1d7a44; }
+  html[data-theme="light"] .money { color: #1d7a44; }
+  html[data-theme="light"] .links a, html[data-theme="light"] .asset a.open, html[data-theme="light"] .attn-row .a-go { color: #1f66d1; }
+  html[data-theme="light"] .attn-row { background: #e9f0fc; border-color: #b9cff2; color: #16233a; }
+  html[data-theme="light"] #app-cluster button, html[data-theme="light"] #back-float { background: #ffffff; color: #16233a; border-color: #bfcfe0; box-shadow: 0 4px 14px rgba(22,35,58,.14); }
+  html[data-theme="light"] #demo-toast { background: #ffffff; color: #16233a; }
+  html[data-theme="light"] .banner { color: #96690a; border-color: #d9a441; }
+  html[data-theme="light"] .tabs button { color: #44597a; border-color: #bfcfe0; }
+  html[data-theme="light"] .hd-shortfall { border-color: rgba(217,164,41,.55); background: rgba(242,181,68,.10); }
+  .theme-tabs { display: flex; gap: 8px; margin: 10px 0 4px; }
+  .theme-tabs button { flex: 1; }
 </style>
 </head>
 <body>
@@ -507,6 +576,13 @@
     <p class="note">Never enter full bank or card details here. A masked descriptor only. Changes are verified by the HaydenWorks team and take effect on the next payout cycle.</p>
     <button class="ghost" id="pf-pay-btn" type="button">Request payout change</button>
     <p class="msg" id="pf-pay-msg"></p>
+    <h3 class="sect">Appearance</h3>
+    <p class="note">Light, dark, or follow your device. Your choice is saved to your profile and follows you on every HaydenWorks surface.</p>
+    <div class="theme-tabs tabs" id="pf-theme">
+      <button type="button" data-theme-choice="light">Light</button>
+      <button type="button" data-theme-choice="dark">Dark</button>
+      <button type="button" data-theme-choice="system">System</button>
+    </div>
     <button class="ghost" id="pf-back" type="button" style="margin-top:14px">Back to Home</button>
   </section>
 
@@ -690,6 +766,57 @@
   }
   var currentSession = null;
   var currentMe = null;
+  // --- Standard 12 theme engine + the ohq transport (shared with
+  // the HWFeed mount, GUI plan P5): the affiliate shell talks to the
+  // ohq function for HWFeed state with the app's own session JWT.
+  var OHQ_API = SUPABASE_URL + "/functions/v1/ohq";
+  function ohqGet(path) {
+    if (!currentSession) return Promise.resolve({ ok: false, status: 0, body: {} });
+    return withTimeout(fetch(OHQ_API + path, { headers: { "Authorization": "Bearer " + currentSession.access_token } })
+      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, status: r.status, body: j }; }); }));
+  }
+  function ohqSend(path, body) {
+    if (!currentSession) return Promise.resolve({ ok: false, status: 0, body: {} });
+    return withTimeout(fetch(OHQ_API + path, { method: "POST", headers: { "Authorization": "Bearer " + currentSession.access_token, "Content-Type": "application/json" }, body: JSON.stringify(body || {}) })
+      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, status: r.status, body: j }; }); }));
+  }
+  var THEME_KEY = "affiliate-hub-theme-choice";
+  function themeChoice() {
+    return document.documentElement.dataset.themeChoice || "system";
+  }
+  function resolveTheme(choice) {
+    if (choice === "light" || choice === "dark") return choice;
+    return (window.matchMedia && matchMedia("(prefers-color-scheme: light)").matches) ? "light" : "dark";
+  }
+  function applyTheme(choice) {
+    document.documentElement.dataset.themeChoice = choice;
+    document.documentElement.dataset.theme = resolveTheme(choice);
+    var box = document.getElementById("pf-theme");
+    if (box) {
+      box.querySelectorAll("button").forEach(function (b) {
+        b.classList.toggle("on", b.getAttribute("data-theme-choice") === choice);
+      });
+    }
+  }
+  function setTheme(choice, save) {
+    try { localStorage.setItem(THEME_KEY, choice); } catch (e) {}
+    applyTheme(choice);
+    if (save && currentSession && !demoMode) { ohqSend("/api/hwfeed/state", { ui_theme: choice }); }
+  }
+  function syncThemeFromProfile() {
+    if (!currentSession || demoMode) { applyTheme(themeChoice()); return; }
+    ohqGet("/api/hwfeed").then(function (res) {
+      var t = res.ok && res.body && res.body.state && res.body.state.uiTheme;
+      if (t && t !== themeChoice()) { setTheme(t, false); }
+      else { applyTheme(themeChoice()); }
+    }).catch(function () { applyTheme(themeChoice()); });
+  }
+  if (window.matchMedia) {
+    var themeMq = matchMedia("(prefers-color-scheme: light)");
+    if (themeMq.addEventListener) themeMq.addEventListener("change", function () {
+      if (themeChoice() === "system") applyTheme("system");
+    });
+  }
   var hubConfig = null;
   var ownJourney = null;
   function withTimeout(p) {
@@ -742,6 +869,7 @@
             document.getElementById("admin-rows").innerHTML = "";
           }
           show("screen-home");
+          syncThemeFromProfile();
           loadDashboard();
         }
         else if (res.status === 403) {
@@ -1936,6 +2064,7 @@
   }
   function openProfile() {
     show("screen-profile");
+    applyTheme(themeChoice());
     setMsg("pf-msg", "Loading your profile...");
     apiGet("/api/profile").then(function (res) {
       if (!res.ok) { setMsg("pf-msg", "Your profile could not load right now.", "err"); return; }
@@ -2972,6 +3101,9 @@
       renderProfile(res.body);
       setMsg("pf-msg", "Saved. Your contact details are updated.", "ok");
     }).catch(function () { btnBusy(btn, false); setMsg("pf-msg", "Those details did not save. Try again shortly.", "err"); });
+  });
+  document.querySelectorAll("#pf-theme button").forEach(function (b) {
+    b.addEventListener("click", function () { setTheme(b.getAttribute("data-theme-choice"), true); });
   });
   document.getElementById("pf-pay-btn").addEventListener("click", function () {
     var btn = this;
