@@ -64,6 +64,7 @@
   button.pending { animation: btnPulse 1.2s ease-in-out infinite; }
   @media (prefers-reduced-motion: reduce) { button.pending { animation: none; } }
   .num, .kv .k, td, .hd-meta { font-variant-numeric: tabular-nums; }
+  .stale-dim { opacity: .55; transition: opacity .2s ease; }
   @keyframes hdStepIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
   #hd-flow .hd-step { animation: hdStepIn .22s ease-out; }
   @keyframes hdFlash { 0% { background: rgba(67, 209, 124, .16); } 100% { background: transparent; } }
@@ -422,6 +423,7 @@
     <strong>My Referrals</strong>
     <p class="note">Every client you referred, where they are in the pipeline, and your commission standing. Commission figures appear only after a payment is verified.</p>
     <div class="tiles" id="ref-tiles"></div>
+    <p class="note" id="ref-fresh" style="margin-top:6px"></p>
     <div id="ref-detail"></div>
     <label for="ref-stage">Filter by stage</label>
     <select id="ref-stage"></select>
@@ -621,6 +623,7 @@
       <option value="registered">Fully registered</option>
       <option value="unregistered">Not fully registered</option>
     </select>
+    <p class="note" id="ro-fresh" style="margin-top:6px"></p>
     <div id="ro-list" style="margin-top:10px"><p class="sub">Loading.</p></div>
     <button class="ghost" id="ro-back" type="button" style="margin-top:14px">Back to Home</button>
   </section>
@@ -1103,6 +1106,7 @@
     document.getElementById("dash-sub").textContent = "Your portal: journey, assets, referrals, and earnings in one place.";
     apiGet("/api/journey").then(function (res) {
       ownJourney = res.ok ? res.body : null;
+      if (res.ok) journeyLoadedAt = Date.now();
       renderDashboard(document.getElementById("dash-main"), ownJourney, hubConfig ? hubConfig.features : null, function (feature) {
         navFeature(feature);
       });
@@ -1125,6 +1129,7 @@
       if (res.ok) { homeProfile = res.body; renderHomeGlance(); }
     }).catch(function () { /* glance degrades honestly without it */ });
   }
+  var journeyLoadedAt = null;
   function openJourney() {
     show("screen-journey");
     var summary = document.getElementById("journey-summary");
@@ -1132,12 +1137,14 @@
       summary.textContent = "Sign in again to see your journey.";
       return;
     }
-    if (ownJourney) { renderJourney(ownJourney, "journey"); return; }
+    if (ownJourney) { renderJourney(ownJourney, "journey"); summary.textContent += " Updated " + fmtClock(new Date(journeyLoadedAt || Date.now())) + "."; return; }
     summary.textContent = "Loading your journey...";
     apiGet("/api/journey").then(function (res) {
       if (!res.ok) { summary.textContent = "Your journey could not load right now. Try again shortly."; return; }
       ownJourney = res.body;
+      journeyLoadedAt = Date.now();
       renderJourney(res.body, "journey");
+      summary.textContent += " Updated " + fmtClock(new Date(journeyLoadedAt)) + ".";
     }).catch(function () { summary.textContent = "Your journey could not load right now. Try again shortly."; });
   }
   function renderAssets(linksEl, matsEl, data) {
@@ -1510,8 +1517,12 @@
         : "No referrals yet. When a client you refer lands in the pipeline, they show up here."));
     }
   }
+  var refLoadedAt = null;
   function openReferrals() {
     show("screen-referrals");
+    var stale = refLoadedAt && (Date.now() - refLoadedAt > 5 * 60000) && ownReferrals;
+    document.getElementById("ref-tiles").classList.toggle("stale-dim", !!stale);
+    document.getElementById("ref-list").classList.toggle("stale-dim", !!stale);
     var sel = document.getElementById("ref-stage");
     if (!sel.options.length) {
       var all = document.createElement("option");
@@ -1529,6 +1540,10 @@
       if (!res.ok) { setMsg("ref-msg", "Your referrals could not load right now.", "err"); return; }
       setMsg("ref-msg", res.body.profileLinked ? "" : "Your affiliate profile is still being linked, so no referrals show yet.");
       ownReferrals = res.body.referrals || [];
+      refLoadedAt = Date.now();
+      document.getElementById("ref-tiles").classList.remove("stale-dim");
+      document.getElementById("ref-list").classList.remove("stale-dim");
+      document.getElementById("ref-fresh").textContent = "Updated " + fmtClock(new Date(refLoadedAt)) + ".";
       var t = res.body.totals || {};
       var tiles = document.getElementById("ref-tiles");
       tiles.innerHTML = "";
@@ -2002,7 +2017,7 @@
         setMsg("nt-msg", res.status === 501 ? "Notifications are not switched on yet." : "Notifications could not load right now.", "err");
         return;
       }
-      setMsg("nt-msg", res.body.unreadCount ? res.body.unreadCount + " unread." : "");
+      setMsg("nt-msg", (res.body.unreadCount ? res.body.unreadCount + " unread. " : "") + "Updated " + fmtClock(new Date()) + ".");
       homeUnread = res.body.unreadCount || 0;
       renderHomeGlance();
       list.innerHTML = "";
@@ -2193,7 +2208,7 @@
     if (flow.mode === "reschedule") {
       balLine = '<p class="hd-balance-line">Your ' + cost + " held credit" + (cost === 1 ? "" : "s") + " carry across to the new time.</p>";
     } else if (hdBalance && hdBalance.totalAvailable != null) {
-      balLine = '<p class="hd-balance-line">You have ' + hdBalance.totalAvailable + " credit" + (hdBalance.totalAvailable === 1 ? "" : "s") + "; this session holds " + cost + (hdBalanceAsOf ? " · balance as of " + hdTimeLabel(hdBalanceAsOf) : "") + ".</p>";
+      balLine = '<p class="hd-balance-line">You have ' + hdBalance.totalAvailable + " credit" + (hdBalance.totalAvailable === 1 ? "" : "s") + "; this session holds " + cost + (hdBalanceAsOf ? " · balance as of " + fmtClock(hdBalanceAsOf) : "") + ".</p>";
     } else {
       balLine = '<p class="hd-balance-line">Loading your balance.</p>';
     }
@@ -2256,7 +2271,7 @@
       if (hdFlow && hdFlow.step >= 2) renderHdFlow();
     }).catch(function () { setMsg("hd-msg", "Help Desk could not load right now.", "err"); });
   }
-  function hdTimeLabel(d) {
+  function fmtClock(d) {
     return d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
   }
   function renderHdCredits() {
@@ -2274,7 +2289,7 @@
     });
     var fresh = document.getElementById("hd-fresh");
     if (fresh) {
-      var line = hdBalanceAsOf ? "Balance as of " + hdTimeLabel(hdBalanceAsOf) : "";
+      var line = hdBalanceAsOf ? "Balance as of " + fmtClock(hdBalanceAsOf) : "";
       if (hdPendingHold) line += (line ? " · " : "") + "A hold is being placed.";
       if (hdPendingRelease) line += (line ? " · " : "") + "A release is being recorded.";
       fresh.textContent = line;
@@ -2624,6 +2639,8 @@
     apiGet("/api/admin/roster").then(function (res) {
       if (!res.ok) { box.innerHTML = "<p class='note'>The roster could not load right now.</p>"; return; }
       rosterData = res.body.roster || [];
+      var rf = document.getElementById("ro-fresh");
+      if (rf) rf.textContent = "Updated " + fmtClock(new Date()) + ".";
       var c = res.body.counts || {};
       var counts = document.getElementById("ro-counts");
       counts.innerHTML = "";
