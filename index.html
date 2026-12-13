@@ -58,6 +58,12 @@
   .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-4); margin-bottom: var(--space-2); }
   .tile { background: #0e1729; border: 1px solid #22314d; border-radius: var(--radius-tile); padding: 14px; }
   .tile .num { font-size: var(--font-bignum); font-weight: 700; }
+  button.pending { opacity: .75; cursor: wait; }
+  button:disabled { cursor: default; }
+  @keyframes btnPulse { 0%, 100% { opacity: .75; } 50% { opacity: .45; } }
+  button.pending { animation: btnPulse 1.2s ease-in-out infinite; }
+  @media (prefers-reduced-motion: reduce) { button.pending { animation: none; } }
+  .num, .kv .k, td, .hd-meta { font-variant-numeric: tabular-nums; }
   .tile .lbl { font-size: 12px; color: #9fb0c3; margin-top: 2px; }
   .lb { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid #1b2947; }
   .lb:last-child { border-bottom: 0; }
@@ -655,10 +661,20 @@
   var currentMe = null;
   var hubConfig = null;
   var ownJourney = null;
+  function withTimeout(p) {
+    return Promise.race([p, new Promise(function (resolve) {
+      setTimeout(function () { resolve({ ok: false, status: 0, body: { error: "timeout" } }); }, 45000);
+    })]);
+  }
+  function btnBusy(btn, on, label) {
+    if (!btn) return;
+    if (on) { if (btn.dataset.label == null) btn.dataset.label = btn.textContent; btn.disabled = true; btn.classList.add("pending"); if (label) btn.textContent = label; }
+    else { btn.disabled = false; btn.classList.remove("pending"); if (btn.dataset.label != null) { btn.textContent = btn.dataset.label; delete btn.dataset.label; } }
+  }
   function apiGet(path) {
     if (demoMode) { return Promise.resolve(demoApiGet(path)); }
-    return fetch(API + path, { headers: { "Authorization": "Bearer " + currentSession.access_token } })
-      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, status: r.status, body: j }; }); });
+    return withTimeout(fetch(API + path, { headers: { "Authorization": "Bearer " + currentSession.access_token } })
+      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, status: r.status, body: j }; }); }));
   }
   function newIdemKey() {
     if (window.crypto && crypto.randomUUID) { return crypto.randomUUID(); }
@@ -668,8 +684,8 @@
     if (demoMode) { return demoApiSend(method, path, body); }
     var headers = { "Authorization": "Bearer " + currentSession.access_token, "Content-Type": "application/json" };
     if (method === "POST") { headers["Idempotency-Key"] = idemKey || newIdemKey(); }
-    return fetch(API + path, { method: method, headers: headers, body: body ? JSON.stringify(body) : undefined })
-      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, status: r.status, body: j }; }); });
+    return withTimeout(fetch(API + path, { method: method, headers: headers, body: body ? JSON.stringify(body) : undefined })
+      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, status: r.status, body: j }; }); }));
   }
   function money(n) {
     if (n == null || isNaN(n)) { return ""; }
@@ -1886,7 +1902,7 @@
           if (n.state === a[0]) { return; }
           var b = el("button", "ghost", a[1]);
           b.type = "button";
-          b.addEventListener("click", function () { setNotificationState(n.id, a[0]); });
+          b.addEventListener("click", function () { setNotificationState(n.id, a[0], b); });
           actions.appendChild(b);
         });
         box.appendChild(actions);
@@ -1897,11 +1913,13 @@
       }
     }).catch(function () { list.innerHTML = "<p class='note'>Notifications could not load right now.</p>"; });
   }
-  function setNotificationState(id, state) {
+  function setNotificationState(id, state, btn) {
+    btnBusy(btn, true);
     apiSend("POST", "/api/notifications/" + encodeURIComponent(id) + "/state", { state: state }).then(function (res) {
+      btnBusy(btn, false);
       if (res.ok) { loadNotifications(); }
       else { setMsg("nt-msg", "That update did not go through. Try again.", "err"); }
-    }).catch(function () { setMsg("nt-msg", "That update did not go through. Try again.", "err"); });
+    }).catch(function () { btnBusy(btn, false); setMsg("nt-msg", "That update did not go through. Try again.", "err"); });
   }
   // --- Help Desk (simplified flow, DEC-0182) ---
   // One screen, the standard's order: Your next session, Book a
@@ -1922,6 +1940,7 @@
   var hdBookingsState = "idle";
   var hdFlow = null;
   var hdCancelArmedId = null;
+  var hdCancelPendingId = null;
   var hdActMessage = "";
   function escHtml(s) {
     return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
@@ -1958,6 +1977,7 @@
     return d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
   }
   function hdPlainError(status, body) {
+    if (status === 0) return "That took too long to confirm. Nothing was held or changed on this try. Try again.";
     var code = body && body.error;
     if (status === 401 || status === 403) return "Secure access is not active, so this cannot be recorded right now.";
     if (code === "insufficient_credits") return "Your balance no longer covers this session. Add credits or pick a different session type.";
@@ -1976,7 +1996,7 @@
       intake: booking && booking.intake
         ? { purpose: booking.intake.purpose || "", relatedTo: booking.intake.relatedTo || "", description: booking.intake.description || "", priority: booking.intake.priority || 2 }
         : { purpose: "", relatedTo: (currentMe && currentMe.displayName) || "", description: "", priority: 2 },
-      slots: null, slotsState: "idle", slot: null, idemKey: null, pending: false, message: ""
+      slots: null, slotsState: "idle", slot: null, idemKey: null, pending: false, finishing: false, message: ""
     };
     return hdFlow;
   }
@@ -2006,7 +2026,7 @@
           (late
             ? "This session starts in under 4 business hours, so cancelling now uses the " + b.credits + " credit" + (b.credits === 1 ? "" : "s") + " held for it."
             : "Cancel this session? The " + b.credits + " credit" + (b.credits === 1 ? "" : "s") + " held for it go back to your balance.") +
-          '</p><div class="hd-actions"><button class="primary" type="button" style="width:auto;margin-top:0" data-hd-cancel-yes="' + escHtml(b.bookingId) + '">Yes, cancel it</button>' +
+          '</p><div class="hd-actions"><button class="primary" type="button" style="width:auto;margin-top:0" data-hd-cancel-yes="' + escHtml(b.bookingId) + '"' + (hdCancelPendingId === b.bookingId ? " disabled" : "") + ">" + (hdCancelPendingId === b.bookingId ? "Cancelling..." : "Yes, cancel it") + "</button>" +
           '<button class="ghost" type="button" data-hd-cancel-no="1">Keep it</button></div></div>';
       }
       return '<div class="hd-booking"><div class="hd-booking-main"><strong>' + escHtml(hdKindLabel(b.sessionKind)) + "</strong><span>" +
@@ -2090,8 +2110,8 @@
       : hdKindLabel(flow.kind) + " on " + hdWhenLabel(flow.slot) + ". " + cost + " credit" + (cost === 1 ? "" : "s") + " held when you confirm.";
     return '<div class="hd-step"><h3>Step 3: Confirm</h3><p class="hd-summary">' + escHtml(summary) + "</p>" +
       (flow.message ? '<p class="hd-flow-msg">' + escHtml(flow.message) + "</p>" : "") +
-      '<div class="hd-flow-actions"><button class="primary" type="button" data-hd-confirm="1"' + (flow.pending ? " disabled" : "") + ">" +
-      (flow.pending ? "Booking..." : (flow.mode === "reschedule" ? "Confirm the move" : "Confirm booking")) + "</button>" +
+      '<div class="hd-flow-actions"><button class="primary" type="button" data-hd-confirm="1"' + (flow.pending || flow.finishing ? " disabled" : "") + ">" +
+      (flow.finishing ? "Finishing..." : flow.pending ? "Booking..." : (flow.mode === "reschedule" ? "Confirm the move" : "Confirm booking")) + "</button>" +
       '<button class="ghost" type="button" data-hd-back-step2="1">Back</button></div></div>';
   }
   function renderHdFlow() {
@@ -2101,7 +2121,7 @@
     box.innerHTML = flow.step === 2 ? hdStep2Html(flow) : flow.step === 3 ? hdStep3Html(flow) : hdStep1Html(flow);
   }
   function loadHdBalance() {
-    apiGet("/api/helpdesk/balance").then(function (res) {
+    return apiGet("/api/helpdesk/balance").then(function (res) {
       if (!res.ok) { setMsg("hd-msg", "Help Desk could not load right now.", "err"); return; }
       setMsg("hd-msg", "");
       hdBalance = res.body.balance || {};
@@ -2152,7 +2172,7 @@
     }
   }
   function loadHdBookings() {
-    apiGet("/api/helpdesk/bookings").then(function (res) {
+    return apiGet("/api/helpdesk/bookings").then(function (res) {
       if (!res.ok) { hdBookingsState = "failure"; renderHdNext(); return; }
       hdBookings = Array.isArray(res.body.bookings) ? res.body.bookings : [];
       hdBookingsState = "loaded";
@@ -2206,10 +2226,17 @@
         hdActMessage = isMove
           ? "Moved. Your session now shows the new time above."
           : "Booked. Your session is in Your next session above, and " + cost + " credit" + (cost === 1 ? "" : "s") + " are on hold.";
-        hdFlowStart("book", null);
+        // P0 latency honesty: the flow stays on its confirm step in a
+        // finishing state until the refreshed bookings and balance
+        // land, so a success never reads as a vanished form.
+        flow.finishing = true;
         renderHdFlow();
-        loadHdBookings();
-        loadHdBalance();
+        renderHdNext();
+        Promise.all([loadHdBookings(), loadHdBalance()]).then(function () {
+          hdFlowStart("book", null);
+          renderHdFlow();
+          renderHdNext();
+        });
       } else {
         flow.message = hdPlainError(res.status, res.body);
         renderHdFlow();
@@ -2221,7 +2248,11 @@
     });
   }
   function cancelHdBooking(bookingId) {
+    if (hdCancelPendingId) return;
+    hdCancelPendingId = bookingId;
+    renderHdNext();
     apiSend("POST", "/api/helpdesk/bookings/" + encodeURIComponent(bookingId) + "/cancel", {}).then(function (res) {
+      hdCancelPendingId = null;
       if (res.ok) {
         hdActMessage = res.body && res.body.outcome === "cancelled_late"
           ? "Cancelled. The " + res.body.creditsUsed + " credit" + (res.body.creditsUsed === 1 ? "" : "s") + " held for it were used, per the late-cancel rule."
@@ -2234,6 +2265,7 @@
         renderHdNext();
       }
     }).catch(function () {
+      hdCancelPendingId = null;
       hdActMessage = "That cancel did not go through. Nothing changed. Try again.";
       renderHdNext();
     });
@@ -2390,16 +2422,19 @@
     }
     var headers = { "Content-Type": "application/json" };
     if (currentSession) headers["Authorization"] = "Bearer " + currentSession.access_token;
+    var btn = document.getElementById("rp-send");
+    btnBusy(btn, true, "Sending...");
     fetch(API + "/api/app-reports", { method: "POST", headers: headers, body: JSON.stringify(payload) })
       .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, body: j }; }); })
       .then(function (res) {
+        btnBusy(btn, false);
         if (res.ok) {
           document.getElementById("rp-body").value = "";
           setMsg("rp-msg", "Thanks. Your report went to the HaydenWorks Affiliate Hub team.", "ok");
         } else {
           setMsg("rp-msg", "That report could not be sent right now. Please try again in a bit.", "err");
         }
-      }).catch(function () { setMsg("rp-msg", "That report could not be sent right now. Please try again in a bit.", "err"); });
+      }).catch(function () { btnBusy(btn, false); setMsg("rp-msg", "That report could not be sent right now. Please try again in a bit.", "err"); });
   }
   // --- Admin roster ---
   var rosterData = null;
@@ -2664,17 +2699,21 @@
     });
   });
   document.getElementById("login-submit").addEventListener("click", function () {
+    var btn = this;
     var email = document.getElementById("login-email").value.trim();
     var password = document.getElementById("login-password").value;
     var msg = document.getElementById("login-msg");
     if (!email || !password) { msg.textContent = "Enter your email and password."; return; }
     msg.textContent = "Signing in...";
+    btnBusy(btn, true, "Signing in...");
     authFetch("/token?grant_type=password", { email: email, password: password }).then(function (res) {
+      btnBusy(btn, false);
       if (res.ok && res.body.access_token) { enterApp(res.body); }
       else { msg.textContent = "Sign-in failed. Check the email and password, or use Create an account if this is your first time."; }
-    }).catch(function () { msg.textContent = "Sign-in is unreachable right now. Try again shortly."; });
+    }).catch(function () { btnBusy(btn, false); msg.textContent = "Sign-in is unreachable right now. Try again shortly."; });
   });
   document.getElementById("create-submit").addEventListener("click", function () {
+    var btn = this;
     var email = document.getElementById("create-email").value.trim();
     var p1 = document.getElementById("create-password").value;
     var p2 = document.getElementById("create-password2").value;
@@ -2682,11 +2721,13 @@
     if (!email) { msg.textContent = "Enter the email your affiliate agreement is under."; return; }
     if (!p1 || p1 !== p2) { msg.textContent = "Passwords must match."; return; }
     msg.textContent = "Creating your account...";
+    btnBusy(btn, true, "Creating...");
     authFetch("/signup", { email: email, password: p1 }).then(function (res) {
+      btnBusy(btn, false);
       if (res.ok && res.body.access_token) { enterApp(res.body); }
       else if (res.ok) { msg.textContent = "Account created. Check your email to confirm, then sign in."; }
       else { msg.textContent = "Account creation failed: " + (res.body.msg || res.body.error_description || "try again"); }
-    }).catch(function () { msg.textContent = "Account creation is unreachable right now. Try again shortly."; });
+    }).catch(function () { btnBusy(btn, false); msg.textContent = "Account creation is unreachable right now. Try again shortly."; });
   });
   document.getElementById("setpw-submit").addEventListener("click", function () {
     var p1 = document.getElementById("setpw-password").value;
@@ -2738,6 +2779,7 @@
   document.getElementById("constellation-back").addEventListener("click", function () { show("screen-home"); });
   document.getElementById("ref-stage").addEventListener("change", renderReferralList);
   document.getElementById("pf-save").addEventListener("click", function () {
+    var btn = this;
     var body = {
       displayName: document.getElementById("pf-name").value.trim(),
       phone: document.getElementById("pf-phone").value.trim(),
@@ -2746,20 +2788,25 @@
     };
     if (!body.displayName) { setMsg("pf-msg", "Display name cannot be empty.", "err"); return; }
     setMsg("pf-msg", "Saving...");
+    btnBusy(btn, true, "Saving...");
     apiSend("PATCH", "/api/profile", body).then(function (res) {
+      btnBusy(btn, false);
       if (!res.ok) { setMsg("pf-msg", "Those details did not save. Check them and try again.", "err"); return; }
       renderProfile(res.body);
       setMsg("pf-msg", "Saved. Your contact details are updated.", "ok");
-    }).catch(function () { setMsg("pf-msg", "Those details did not save. Try again shortly.", "err"); });
+    }).catch(function () { btnBusy(btn, false); setMsg("pf-msg", "Those details did not save. Try again shortly.", "err"); });
   });
   document.getElementById("pf-pay-btn").addEventListener("click", function () {
+    var btn = this;
     var body = {
       payoutMethodType: document.getElementById("pf-pay-type").value,
       payoutDescriptor: document.getElementById("pf-pay-desc").value.trim()
     };
     if (!body.payoutDescriptor) { setMsg("pf-pay-msg", "Enter a masked descriptor, for example: Bank account ending 1234.", "err"); return; }
     setMsg("pf-pay-msg", "Sending your request...");
+    btnBusy(btn, true, "Sending...");
     apiSend("POST", "/api/profile/payout-change", body).then(function (res) {
+      btnBusy(btn, false);
       if (res.ok) {
         setMsg("pf-pay-msg", "Request recorded. The team verifies it, and it takes effect on the next payout cycle.", "ok");
         openProfile();
@@ -2770,28 +2817,31 @@
       } else {
         setMsg("pf-pay-msg", "That request did not go through. Try again.", "err");
       }
-    }).catch(function () { setMsg("pf-pay-msg", "That request did not go through. Try again.", "err"); });
+    }).catch(function () { btnBusy(btn, false); setMsg("pf-pay-msg", "That request did not go through. Try again.", "err"); });
   });
   document.getElementById("pf-email-btn").addEventListener("click", function () {
+    var btn = this;
     var newEmail = document.getElementById("pf-newemail").value.trim().toLowerCase();
     if (!newEmail || newEmail.indexOf("@") === -1) { setMsg("pf-email-msg", "Enter the new email address.", "err"); return; }
     setMsg("pf-email-msg", "Recording your request...");
+    btnBusy(btn, true, "Recording...");
     apiSend("POST", "/api/profile/email-change", { newEmail: newEmail }).then(function (res) {
-      if (!res.ok) { setMsg("pf-email-msg", demoMode ? DEMO_NOTICE : "That request did not go through. Try again.", "err"); return; }
+      if (!res.ok) { btnBusy(btn, false); setMsg("pf-email-msg", demoMode ? DEMO_NOTICE : "That request did not go through. Try again.", "err"); return; }
       fetch(SUPABASE_URL + "/auth/v1/user", {
         method: "PUT",
         headers: { "apikey": PUBLISHABLE_KEY, "Authorization": "Bearer " + currentSession.access_token, "Content-Type": "application/json" },
         body: JSON.stringify({ email: newEmail })
       }).then(function (r) { return r.json().then(function (j) { return { ok: r.ok, body: j }; }); })
         .then(function (r2) {
+          btnBusy(btn, false);
           if (r2.ok) {
             setMsg("pf-email-msg", "Check the new inbox and confirm the change there. Once it is confirmed, your sign-in and hub history move to the new email.", "ok");
           } else {
             setMsg("pf-email-msg", "Your request is recorded, but the confirmation email could not be started. Contact the team and they will finish it with you.", "err");
           }
         })
-        .catch(function () { setMsg("pf-email-msg", "Your request is recorded, but the confirmation email could not be started. Contact the team.", "err"); });
-    }).catch(function () { setMsg("pf-email-msg", "That request did not go through. Try again.", "err"); });
+        .catch(function () { btnBusy(btn, false); setMsg("pf-email-msg", "Your request is recorded, but the confirmation email could not be started. Contact the team.", "err"); });
+    }).catch(function () { btnBusy(btn, false); setMsg("pf-email-msg", "That request did not go through. Try again.", "err"); });
   });
   document.getElementById("cg-float").addEventListener("click", function () { if (currentSession) { openConcierge(); } });
   document.getElementById("back-float").addEventListener("click", function () { if (currentSession || demoMode) { show("screen-home"); } });
@@ -2817,10 +2867,13 @@
   document.getElementById("nt-type").addEventListener("change", loadNotifications);
   document.getElementById("nt-view").addEventListener("change", loadNotifications);
   document.getElementById("nt-readall").addEventListener("click", function () {
+    var btn = this;
+    btnBusy(btn, true, "Working...");
     apiSend("POST", "/api/notifications/read-all", {}).then(function (res) {
+      btnBusy(btn, false);
       if (res.ok) { setMsg("nt-msg", "Marked " + (res.body.updated || 0) + " read.", "ok"); loadNotifications(); }
       else { setMsg("nt-msg", "That did not go through. Try again.", "err"); }
-    }).catch(function () { setMsg("nt-msg", "That did not go through. Try again.", "err"); });
+    }).catch(function () { btnBusy(btn, false); setMsg("nt-msg", "That did not go through. Try again.", "err"); });
   });
   // Help Desk booking flow: one delegated listener for the whole
   // screen (the flow and the next-session card re-render in place,
@@ -2869,9 +2922,11 @@
     }
   });
   document.getElementById("cg-send").addEventListener("click", function () {
+    var btn = this;
     var text = document.getElementById("cg-text").value.trim();
     if (!text) { setMsg("cg-msg", "Write your message first.", "err"); return; }
     setMsg("cg-msg", "Sending...");
+    btnBusy(btn, true, "Sending...");
     apiSend("POST", "/api/concierge/inquiries", {
       message: text,
       chatSessionId: cgSessionId,
@@ -2880,6 +2935,7 @@
         emergency: document.getElementById("cg-emerg").checked
       }
     }).then(function (res) {
+      btnBusy(btn, false);
       if (res.ok) {
         setMsg("cg-msg", "Sent. The team replies here in Concierge.", "ok");
         document.getElementById("cg-text").value = "";
@@ -2887,34 +2943,40 @@
       } else {
         setMsg("cg-msg", demoMode ? DEMO_NOTICE : "That message did not send: " + ((res.body && res.body.error) || "try again") + ".", "err");
       }
-    }).catch(function () { setMsg("cg-msg", "That message did not send. Try again.", "err"); });
+    }).catch(function () { btnBusy(btn, false); setMsg("cg-msg", "That message did not send. Try again.", "err"); });
   });
   document.getElementById("ao-resolve").addEventListener("click", function () {
+    var btn = this;
     var body = {
       sessionId: document.getElementById("ao-session").value.trim(),
       outcome: document.getElementById("ao-outcome").value,
       resolutionText: document.getElementById("ao-text").value.trim()
     };
     if (!body.sessionId || !body.resolutionText) { setMsg("ao-res-msg", "Session ID and resolution text are both required.", "err"); return; }
+    btnBusy(btn, true, "Recording...");
     apiSend("POST", "/api/admin/concierge/resolutions", body).then(function (res) {
+      btnBusy(btn, false);
       if (res.ok) { setMsg("ao-res-msg", "Resolution recorded. The affiliate gets a Concierge notification on their next visit.", "ok"); }
       else { setMsg("ao-res-msg", "That did not record: " + ((res.body && res.body.error) || "try again") + ".", "err"); }
-    }).catch(function () { setMsg("ao-res-msg", "That did not record. Try again.", "err"); });
+    }).catch(function () { btnBusy(btn, false); setMsg("ao-res-msg", "That did not record. Try again.", "err"); });
   });
   document.getElementById("ao-record").addEventListener("click", function () {
+    var btn = this;
     var email = document.getElementById("ao-email").value.trim().toLowerCase();
     var data = null;
     try { data = JSON.parse(document.getElementById("ao-data").value || "{}"); }
     catch (e) { setMsg("ao-rec-msg", "The entry data is not valid JSON.", "err"); return; }
     if (!email) { setMsg("ao-rec-msg", "Enter the affiliate email.", "err"); return; }
+    btnBusy(btn, true, "Recording...");
     apiSend("POST", "/api/admin/helpdesk/record", {
       email: email,
       action: document.getElementById("ao-action").value,
       data: data
     }).then(function (res) {
+      btnBusy(btn, false);
       if (res.ok) { setMsg("ao-rec-msg", "Entry recorded for " + email + ".", "ok"); }
       else { setMsg("ao-rec-msg", "That entry did not record: " + ((res.body && res.body.error) || "try again") + ".", "err"); }
-    }).catch(function () { setMsg("ao-rec-msg", "That entry did not record. Try again.", "err"); });
+    }).catch(function () { btnBusy(btn, false); setMsg("ao-rec-msg", "That entry did not record. Try again.", "err"); });
   });
   document.getElementById("ao-bal-btn").addEventListener("click", function () {
     var email = document.getElementById("ao-bal-email").value.trim().toLowerCase();
