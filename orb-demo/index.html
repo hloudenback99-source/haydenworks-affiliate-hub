@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Affiliate Hub — Orb View demo (draft)</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #0b1220; color: #e8edf5; font-family: "Segoe UI", system-ui, -apple-system, Arial, sans-serif; }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 18px 16px 40px; }
+  .draft { background: #2a2118; border: 1px solid #8a6d3b; color: #f2d492; border-radius: 10px; padding: 10px 14px; font-size: 14px; margin-bottom: 14px; }
+  h1 { font-size: 22px; margin: 4px 0 2px; }
+  .sub { color: #9fb0c6; font-size: 14px; margin: 0 0 16px; }
+  .layout { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; }
+  @media (max-width: 860px) { .layout { grid-template-columns: 1fr; } }
+  .panel { background: #101a2e; border: 1px solid #22314f; border-radius: 14px; overflow: hidden; }
+  .orbbox { position: relative; height: 560px; }
+  @media (max-width: 860px) { .orbbox { height: 420px; } }
+  canvas#orb { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .rail { display: flex; flex-direction: column; gap: 16px; }
+  .card { background: #101a2e; border: 1px solid #22314f; border-radius: 14px; padding: 14px 16px; }
+  .card h2 { font-size: 15px; margin: 0 0 10px; letter-spacing: .04em; text-transform: uppercase; color: #aeb9c8; }
+  .stage { display: flex; align-items: center; gap: 9px; padding: 5px 0; font-size: 14px; }
+  .dot { width: 11px; height: 11px; border-radius: 50%; flex: none; }
+  .stage .n { margin-left: auto; color: #9fb0c6; }
+  #selName { font-size: 17px; font-weight: 600; margin: 0 0 4px; }
+  #selLine { color: #c6d2e4; font-size: 14px; margin: 0 0 4px; }
+  #selStage { color: #9fb0c6; font-size: 13px; margin: 0 0 12px; }
+  button { background: #2f7cf6; color: #fff; border: 0; border-radius: 9px; padding: 9px 14px; font-size: 14px; cursor: pointer; }
+  button:disabled { background: #33415c; color: #8fa1bb; cursor: default; }
+  #selNote { font-size: 13px; color: #f2d492; margin: 10px 0 0; min-height: 16px; }
+  .notes { font-size: 14px; line-height: 1.55; color: #c6d2e4; }
+  .notes li { margin-bottom: 7px; }
+  .foot { color: #8494a7; font-size: 12.5px; margin-top: 18px; line-height: 1.5; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="draft"><strong>DRAFT for Hayden's review.</strong> Orb View focused GUI demo for the Affiliate Hub referral pipeline. All referrals below are fictional. Not a build, not shipped to the app.</div>
+  <h1>Affiliate Hub — Orb View</h1>
+  <p class="sub">Your referral pipeline as one living field. Every dot is a referral; the ring it rides is its stage; the closer to the core, the closer to paying out.</p>
+
+  <div class="layout">
+    <div class="panel"><div class="orbbox"><canvas id="orb"></canvas></div></div>
+    <div class="rail">
+      <div class="card">
+        <h2>Pipeline by stage</h2>
+        <div class="stage"><span class="dot" style="background:#7db1ff"></span>Referred<span class="n">5</span></div>
+        <div class="stage"><span class="dot" style="background:#f2b544"></span>Conversation<span class="n">4</span></div>
+        <div class="stage"><span class="dot" style="background:#43d17c"></span>First close<span class="n">3</span></div>
+        <div class="stage"><span class="dot" style="background:#eef2f7"></span>Second close<span class="n">2</span></div>
+        <div class="stage"><span class="dot" style="background:#2f7cf6"></span>Ongoing<span class="n">2</span></div>
+      </div>
+      <div class="card">
+        <h2>Selected referral</h2>
+        <p id="selName">Tap a dot</p>
+        <p id="selLine">A dot's quick summary lands here, the 1.4.0 selection HUD pattern: the dot stays in place, the summary comes to you.</p>
+        <p id="selStage"></p>
+        <button id="openBtn" disabled>Open referral</button>
+        <p id="selNote"></p>
+      </div>
+      <div class="card">
+        <h2>How to read it</h2>
+        <ul class="notes">
+          <li>A new event <strong>flares</strong> its dot: a reply or a commission payment also pulls the dot to the core ring for a few seconds.</li>
+          <li>When a referral changes stage, its dot <strong>travels</strong> to the new ring and takes the new color.</li>
+          <li>Drag a dot to look closer; it settles back home on release. Nothing here replaces the list: My Referrals stays as the working table.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <p class="foot">Approach notes for the review: bands are the pipeline stages (outermost Referred to innermost Ongoing), colors are the constellation's shipped stage colors, and the renderer is the shared HWOrb library 1.3.0, vendored verbatim, business theme. Drafted dark-first; the Standard 12 light treatment arrives in the shared library behind 1.4.0 and this surface adopts it then. The demo data is the fictional Dana Demo referral set, extended.</p>
+</div>
+
+<script src="hw-orb.js"></script>
+<script>
+(function () {
+  var STAGE_LABEL = { referred: "Referred", conversation: "Conversation", first_closed: "First close", second_closed: "Second close", ongoing: "Ongoing" };
+  var now = Date.now();
+  var records = [
+    { id: "r01", state: "referred",     label: "Maple Grove Holdings",  statusLine: "GBrands Core · referred 2 days ago", events: [{ type: "referral_staged", at: now - 2 * 864e5 }] },
+    { id: "r02", state: "referred",     label: "Bluebird Storage Group", statusLine: "GBrands Lite · referred 4 days ago", events: [{ type: "referral_staged", at: now - 4 * 864e5 }] },
+    { id: "r03", state: "referred",     label: "Cedar Point Partners",  statusLine: "OpportunityHQ · referred yesterday", events: [{ type: "referral_staged", at: now - 864e5 }] },
+    { id: "r04", state: "referred",     label: "Juniper Lane Capital",  statusLine: "GBrands Core · referred 5 days ago", events: [] },
+    { id: "r05", state: "referred",     label: "Willow Creek Ventures", statusLine: "GBrands Lite · referred 6 days ago", events: [] },
+    { id: "r06", state: "conversation", label: "Harbor Lane Capital",   statusLine: "GBrands Core · discovery call booked", events: [{ type: "conversation_started", at: now - 2 * 864e5 }] },
+    { id: "r07", state: "conversation", label: "Summit Trail Ventures", statusLine: "OpportunityHQ · replied this morning", events: [{ type: "reply_received", at: now - 4000 }] },
+    { id: "r08", state: "conversation", label: "Foxglove Funding",      statusLine: "GBrands Lite · in conversation 3 days", events: [{ type: "conversation_started", at: now - 3 * 864e5 }] },
+    { id: "r09", state: "conversation", label: "Alder & Main Capital",  statusLine: "GBrands Core · proposal sent", events: [] },
+    { id: "r10", state: "first_closed", label: "Summit Trail Ventures", statusLine: "GBrands Core · $1,060 expected", events: [{ type: "deal_closed", at: now - 864e5 }] },
+    { id: "r11", state: "first_closed", label: "Birchwood Equity",      statusLine: "GBrands Lite · $260 expected", events: [{ type: "deal_closed", at: now - 2 * 864e5 }] },
+    { id: "r12", state: "first_closed", label: "Larkspur Holdings",     statusLine: "OpportunityHQ · first close last week", events: [] },
+    { id: "r13", state: "second_closed", label: "Harbor Lane Capital",  statusLine: "Operator upgrade · $1,560 expected", events: [{ type: "deal_closed", at: now - 5 * 864e5 }] },
+    { id: "r14", state: "second_closed", label: "Magnolia Row Group",   statusLine: "Second close · commission pending", events: [] },
+    { id: "r15", state: "ongoing",      label: "Cedar Point Partners",  statusLine: "Ongoing · commission paid this week", events: [{ type: "commission_paid", at: now - 2000 }] },
+    { id: "r16", state: "ongoing",      label: "Bluebird Storage Group", statusLine: "Ongoing · 3 closes to date", events: [] }
+  ];
+  var byId = {};
+  records.forEach(function (r) { byId[r.id] = r; });
+
+  var orb = HWOrb.create(document.getElementById("orb"), {
+    theme: "business",
+    fit: "contain",
+    background: "painted",
+    bands: [
+      { key: "referred", label: "Referred" },
+      { key: "conversation", label: "Conversation" },
+      { key: "first_closed", label: "First close" },
+      { key: "second_closed", label: "Second close" },
+      { key: "ongoing", label: "Ongoing" }
+    ],
+    states: {
+      referred:      { band: "referred", color: "#7db1ff" },
+      conversation:  { band: "conversation", color: "#f2b544" },
+      first_closed:  { band: "first_closed", color: "#43d17c" },
+      second_closed: { band: "second_closed", color: "#eef2f7" },
+      ongoing:       { band: "ongoing", color: "#2f7cf6" }
+    },
+    defaultState: "referred",
+    core: { label: "Affiliate Hub", sublabel: "Referral pipeline" },
+    engagementTypes: ["reply_received", "commission_paid"],
+    onSelect: function (id) {
+      var r = byId[id];
+      if (!r) return;
+      document.getElementById("selName").textContent = r.label;
+      document.getElementById("selLine").textContent = r.statusLine;
+      document.getElementById("selStage").textContent = "Stage: " + STAGE_LABEL[r.state];
+      document.getElementById("selNote").textContent = "";
+      document.getElementById("openBtn").disabled = false;
+    }
+  });
+  document.getElementById("openBtn").addEventListener("click", function () {
+    document.getElementById("selNote").textContent = "Demo: in the real build this opens the full referral record.";
+  });
+
+  var events = [];
+  records.forEach(function (r) {
+    (r.events || []).forEach(function (e) { events.push({ recordId: r.id, type: e.type, at: e.at }); });
+  });
+  orb.setData({ records: records, events: events, volume: 16 });
+})();
+</script>
+</body>
+</html>
