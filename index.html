@@ -271,6 +271,19 @@
   #app-cluster { bottom: calc(14px + env(safe-area-inset-bottom)); }
   #back-float { bottom: calc(14px + env(safe-area-inset-bottom)); }
   .app-panel { bottom: calc(102px + env(safe-area-inset-bottom)); }
+  /* Standard 14 (RES-0022, HW Web App GUI Template v1) section 6:
+     while an app panel is open, the other generalized widgets hide
+     rather than crowd the panel; the open panel's own anchor stays
+     so it can be toggled shut, and the HWFeed root always hides
+     under an open panel. The Back float is floor navigation, not a
+     generalized widget, and stays. */
+  body.panel-open #hwfeed-root { display: none; }
+  body.panel-open #cg-float { display: none; }
+  body.panel-open-help #cg-float:not(.hidden) { display: inline-flex; }
+  body.panel-open #q-float { display: none; }
+  body.panel-open-q #q-float:not(.hidden) { display: inline-flex; }
+  body.panel-open #app-cluster { display: none; }
+  body.panel-open-st #app-cluster, body.panel-open-rp #app-cluster { display: flex; }
   @media (max-width: 700px) {
     :root { --page-pad: 20px 12px 44px; --card-pad: 14px; }
     .verdict { font-size: 17px; }
@@ -3645,6 +3658,19 @@
       var p = document.getElementById(id);
       if (p) p.classList.add("hidden");
     });
+    syncPanelChrome();
+  }
+  // Standard 14 (RES-0022) section 6: the body carries which app
+  // panel is open, if any, so the CSS can hide the generalized
+  // widgets that are not that panel's anchor.
+  function syncPanelChrome() {
+    var open = null;
+    [["st-panel", "st"], ["rp-panel", "rp"], ["help-panel", "help"], ["q-panel", "q"]].forEach(function (pair) {
+      var p = document.getElementById(pair[0]);
+      if (p && !p.classList.contains("hidden")) open = pair[1];
+    });
+    document.body.classList.remove("panel-open", "panel-open-st", "panel-open-rp", "panel-open-help", "panel-open-q");
+    if (open) { document.body.classList.add("panel-open"); document.body.classList.add("panel-open-" + open); }
   }
   var qGuideLoaded = false;
   function loadQGuide() {
@@ -3713,7 +3739,7 @@
     var p = document.getElementById(id);
     var wasHidden = p.classList.contains("hidden");
     closeAppPanels();
-    if (wasHidden) p.classList.remove("hidden");
+    if (wasHidden) { p.classList.remove("hidden"); syncPanelChrome(); }
   }
   function openReport() {
     document.getElementById("rp-email-wrap").style.display = currentSession ? "none" : "";
