@@ -73,6 +73,7 @@
   .tag { font-size: 12px; color: #f2b544; }
   .lgnd { display: inline-flex; align-items: center; gap: 6px; margin: 0 10px 6px 0; font-size: 12px; color: #9fb0c3; }
   .lgnd i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+  .lgnd .lgnd-n { font-variant-numeric: tabular-nums; font-weight: 600; }
   .tag.live { color: #43d17c; }
   .note { font-size: var(--font-note); color: #9fb0c3; line-height: 1.5; }
   .hidden { display: none; }
@@ -2804,6 +2805,7 @@
       if (!res.ok) { setMsg("constellation-msg", "Your referrals could not load right now.", "err"); return; }
       ownReferrals = res.body.referrals || [];
       constellationPayload = buildConstellation(ownReferrals, allowEngage);
+      renderLegendCounts();
       sendConstellation();
       var detail = document.getElementById("constellation-detail");
       if (!document.getElementById("constellation-card").children.length) {
@@ -2812,6 +2814,19 @@
           : "No referrals yet. When a client you refer lands in the pipeline, they appear here as a dot.";
       }
     }).catch(function () { setMsg("constellation-msg", "Your referrals could not load right now.", "err"); });
+  }
+  // Standard 14 amendment (2026-12-15): the floor's info strip is
+  // quiet text and small borderless chips, never a panel or a card.
+  // The legend chips carry the live per-state counts in that form.
+  function renderLegendCounts() {
+    var counts = {};
+    ((constellationPayload && constellationPayload.dots) || []).forEach(function (d) {
+      counts[d.state] = (counts[d.state] || 0) + 1;
+    });
+    document.querySelectorAll("#constellation-legend .lgnd-n").forEach(function (n) {
+      var c = counts[n.getAttribute("data-state")] || 0;
+      n.textContent = c ? String(c) : "";
+    });
   }
   function openConstellation() {
     show("screen-constellation");
@@ -2823,6 +2838,9 @@
         dot.style.background = s[2];
         chip.appendChild(dot);
         chip.appendChild(document.createTextNode(s[1]));
+        var n = el("span", "lgnd-n");
+        n.setAttribute("data-state", s[0]);
+        chip.appendChild(n);
         legend.appendChild(chip);
       });
     }
