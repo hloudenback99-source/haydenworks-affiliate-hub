@@ -376,6 +376,7 @@
   <section id="screen-create" class="card hidden">
     <strong>Create an account</strong>
     <p class="note">Use the email on your HaydenWorks affiliate agreement. If your access is not active yet, our team will switch it on for you.</p>
+    <p class="note">Three steps, a few minutes: create your account here, your profile links itself from your agreement, and your first steps are waiting for you on Home.</p>
     <label for="create-email">Email</label>
     <input id="create-email" type="email" autocomplete="username">
     <label for="create-password">Password</label>
@@ -1854,7 +1855,13 @@
   }
   var homeReferrals = null;
   var homeProfile = null;
+  var homeJourney = null;
   var homeUnread = 0;
+  // Home is the partner's working surface (RES-0020 application map,
+  // Affiliate Hub section): the queue comes first, in the order a partner
+  // acts on it. What needs them (agreement, payout), their next onboarding
+  // step, what to send, what is waiting on HaydenWorks, then reading.
+  // Earnings and stats sit below as the overview rail, never the opener.
   function homeAttentionItems() {
     var items = [];
     var p = homeProfile;
@@ -1868,10 +1875,27 @@
         items.push({ label: "Add your payout details so commissions can reach you", feature: "profile", go: "Open profile" });
       }
     }
+    var j = homeJourney;
+    if (j && j.profileLinked && j.youAreHere && !j.youAreHere.complete && j.youAreHere.milestone) {
+      items.push({ label: "Next step: " + j.youAreHere.milestone + " (" + j.youAreHere.world + ")", feature: "journey", go: "Open journey" });
+    }
+    var refs = homeReferrals && homeReferrals.referrals;
+    if (refs && !refs.length) {
+      items.push({ label: "Send your referral link to someone who would benefit, it is how every referral starts", feature: "links", go: "Get your link" });
+    }
+    if (refs) {
+      var awaiting = refs.filter(function (r) { return r.dealStage === "Awaiting Payment"; }).length;
+      if (awaiting) {
+        items.push({ label: awaiting + " referral" + (awaiting === 1 ? " is" : "s are") + " waiting on payment", feature: "referrals", go: "View" });
+      }
+      var totals = homeReferrals.totals || {};
+      if (totals.pendingCount > 0) {
+        items.push({ label: totals.pendingCount + " referral" + (totals.pendingCount === 1 ? " is" : "s are") + " pending verification", feature: "referrals", go: "View" });
+      }
+    }
     if (homeUnread > 0) {
       items.push({ label: homeUnread + " unread notification" + (homeUnread === 1 ? "" : "s"), feature: "notifications", go: "Read" });
     }
-    var refs = homeReferrals && homeReferrals.referrals;
     if (refs) {
       var cutoff = Date.now() - 14 * 86400000;
       var quiet = refs.filter(function (r) {
@@ -1898,14 +1922,15 @@
       }).length;
     }
     var parts = [];
+    if (items.length) parts.push(items.length + (items.length === 1 ? " thing needs" : " things need") + " you");
+    if (motion) parts.push(motion + " referral" + (motion === 1 ? "" : "s") + " in motion");
     if (totals) {
       if (totals.earnedVerified > 0) parts.push(money(totals.earnedVerified) + " earned and ready");
       if (totals.paidToDate > 0) parts.push(money(totals.paidToDate) + " paid to you so far");
-      if (motion) parts.push(motion + " referral" + (motion === 1 ? "" : "s") + " in motion");
     }
     var v = el("div", "verdict");
-    v.textContent = (parts.length || items.length)
-      ? (parts.length ? parts.join(" · ") + ". " : "") + (items.length ? items.length + (items.length === 1 ? " thing needs" : " things need") + " you below." : "Nothing needs you right now.")
+    v.textContent = parts.length
+      ? parts.join(" · ") + "." + (items.length ? " Your queue is below." : " Nothing needs you right now.")
       : "Your hub at a glance.";
     box.appendChild(v);
     items.forEach(function (it) {
@@ -1936,6 +1961,7 @@
       document.getElementById("dash-sub").textContent = "Your portal: journey, assets, referrals, and earnings in one place." +
         (dunread ? " " + dunread + " unread notification" + (dunread === 1 ? "" : "s") + "." : "");
       ownJourney = DEMO.journey;
+      homeJourney = DEMO.journey;
       homeReferrals = DEMO.referralsBody;
       homeProfile = DEMO.profile;
       homeUnread = dunread;
@@ -1950,7 +1976,7 @@
     document.getElementById("dash-sub").textContent = "Your portal: journey, assets, referrals, and earnings in one place.";
     apiGet("/api/journey").then(function (res) {
       ownJourney = res.ok ? res.body : null;
-      if (res.ok) journeyLoadedAt = Date.now();
+      if (res.ok) { journeyLoadedAt = Date.now(); homeJourney = res.body; renderHomeGlance(); }
       renderDashboard(document.getElementById("dash-main"), ownJourney, hubConfig ? hubConfig.features : null, function (feature) {
         navFeature(feature);
       });
